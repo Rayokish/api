@@ -1,4 +1,5 @@
 const cheerio = require('cheerio');
+const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 
 async function fbkDl(url) {
   if (!url) {
