@@ -1,4 +1,4 @@
-const statusEndpoints = require('./runtime');
+const statusEndpoints = require('./status');
 const downloaderEndpoints = require('./downloader');
 
 
