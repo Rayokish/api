@@ -684,6 +684,33 @@
             </div>
         </div>
         
+        <!-- Downloader Section -->
+        <div class="dashboard-section">
+            <div class="section-header">
+                <h3 class="section-title"><i class="fas fa-download"></i> Media Downloader</h3>
+            </div>
+            
+            <div class="downloader-container">
+                <div class="input-group">
+                    <input type="text" id="mediaUrl" placeholder="Enter YouTube, TikTok, Instagram, etc. URL" class="form-control">
+                    <button id="downloadBtn" class="btn-download">Download</button>
+                </div>
+                
+                <div class="download-options" id="downloadOptions" style="display: none;">
+                    <h4>Available Formats:</h4>
+                    <div class="options-grid" id="optionsGrid"></div>
+                </div>
+                
+                <div class="response-container" id="downloaderResponse" style="display: none;">
+                    <div class="response-header">
+                        <h4 class="response-title">Download Response</h4>
+                        <button class="btn-copy" onclick="copyResponse()">Copy</button>
+                    </div>
+                    <div class="response-content" id="responseContent"></div>
+                </div>
+            </div>
+        </div>
+        
         <div class="footer">
             <p>&copy; 2025 Ghost | All Rights Reserved</p>
         </div>
@@ -811,62 +838,136 @@
         updateBatteryStatus();
         setInterval(updateBatteryStatus, 1000);
 
+        function updateStats() {
+            fetch("../status")
+                .then(response => response.json())
+                .then(data => {
+                    if (data) {
+                        document.getElementById('runtime').innerText = data.runtime || 'N/A';
+                        document.getElementById('memory').innerText = data.memory || 'N/A';
+                    }
+                })
+                .catch(error => {
+                    console.error('Error fetching server status:', error);
+                });
 
-function updateStats() {
+            fetchIPInfo();
+        }
 
-    fetch("../status")
-        .then(response => response.json())
-        .then(data => {
-            if (data) {
-                document.getElementById('runtime').innerText = data.runtime || 'N/A';
-                document.getElementById('memory').innerText = data.memory || 'N/A';
+        function fetchIPInfo() {
+            fetch("https://ipinfo.io/json?token=741168f4790fb2")
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data && data.ip) {
+                        document.getElementById('ipaddress').innerText = data.ip;
+                    } else {
+                        document.getElementById('ipaddress').innerText = 'Detection Failed';
+                    }
+                })
+                .catch(error => {
+                    fetchIPFallback();
+                });
+        }
+
+        function fetchIPFallback() {
+            fetch("https://api.ipify.org?format=json")
+                .then(response => response.json())
+                .then(data => {
+                    if (data && data.ip) {
+                        document.getElementById('ipaddress').innerText = data.ip;
+                    }
+                })
+                .catch(() => {
+                    document.getElementById('ipaddress').innerText = 'All detection methods failed';
+                });
+        }
+
+        // Initialize and update every second
+        updateStats();
+        setInterval(updateStats, 1000);
+
+        // Downloader functionality
+        document.getElementById('downloadBtn').addEventListener('click', function() {
+            const mediaUrl = document.getElementById('mediaUrl').value.trim();
+            if (!mediaUrl) {
+                alert('Please enter a valid URL');
+                return;
             }
-        })
-        .catch(error => {
-            console.error('Error fetching server status:', error);
+
+            // Show loading state
+            const downloadBtn = document.getElementById('downloadBtn');
+            downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Processing...';
+            downloadBtn.disabled = true;
+
+            // Call the download API
+            fetch(`../downloader/api?url=${encodeURIComponent(mediaUrl)}`)
+                .then(response => response.json())
+                .then(data => {
+                    downloadBtn.innerHTML = 'Download';
+                    downloadBtn.disabled = false;
+                    
+                    if (data.error) {
+                        alert(data.error);
+                        return;
+                    }
+
+                    // Display download options
+                    const optionsGrid = document.getElementById('optionsGrid');
+                    optionsGrid.innerHTML = '';
+                    
+                    if (data.formats && data.formats.length > 0) {
+                        data.formats.forEach(format => {
+                            const optionCard = document.createElement('div');
+                            optionCard.className = 'option-card';
+                            optionCard.innerHTML = `
+                                <h5>${format.quality || format.resolution || 'Unknown'}</h5>
+                                <p>${format.type || 'Unknown format'}</p>
+                                <button class="btn-download-format" data-url="${format.url}">
+                                    <i class="fas fa-download"></i> Download
+                                </button>
+                            `;
+                            optionsGrid.appendChild(optionCard);
+                        });
+                        
+                        document.getElementById('downloadOptions').style.display = 'block';
+                    } else {
+                        document.getElementById('downloadOptions').style.display = 'none';
+                    }
+
+                    // Display raw response
+                    document.getElementById('responseContent').textContent = JSON.stringify(data, null, 2);
+                    document.getElementById('downloaderResponse').style.display = 'block';
+                })
+                .catch(error => {
+                    downloadBtn.innerHTML = 'Download';
+                    downloadBtn.disabled = false;
+                    alert('Error fetching download information: ' + error.message);
+                });
         });
 
-    fetchIPInfo();
-}
-
-function fetchIPInfo() {
-    fetch("https://ipinfo.io/json?token=741168f4790fb2")
-        .then(response => {
-            if (!response.ok) {
-                throw new Error('Network response was not ok');
-            }
-            return response.json();
-        })
-        .then(data => {
-            if (data && data.ip) {
-                document.getElementById('ipaddress').innerText = data.ip;
-                
-            } else {
-                document.getElementById('ipaddress').innerText = 'Detection Failed';
-            }
-        })
-        .catch(error => {
+        // Copy response function
+        function copyResponse() {
+            const responseContent = document.getElementById('responseContent');
+            const range = document.createRange();
+            range.selectNode(responseContent);
+            window.getSelection().removeAllRanges();
+            window.getSelection().addRange(range);
+            document.execCommand('copy');
+            window.getSelection().removeAllRanges();
             
-            fetchIPFallback();
-        });
-}
-
-function fetchIPFallback() {
-    fetch("https://api.ipify.org?format=json")
-        .then(response => response.json())
-        .then(data => {
-            if (data && data.ip) {
-                document.getElementById('ipaddress').innerText = data.ip;
-            }
-        })
-        .catch(() => {
-            document.getElementById('ipaddress').innerText = 'All detection methods failed';
-        });
-}
-
-// Initialize and update every second
-updateStats();
-setInterval(updateStats, 1000);
+            // Show copied notification
+            const copyBtn = document.querySelector('.btn-copy');
+            const originalText = copyBtn.textContent;
+            copyBtn.textContent = 'Copied!';
+            setTimeout(() => {
+                copyBtn.textContent = originalText;
+            }, 2000);
+        }
     </script>
 </body>
 </html>
