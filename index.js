@@ -1,26 +1,12 @@
+const cors = require('cors');
+const path = require('path');
 const express = require('express');
 const app = express();
-app.use(express.json());
-app.set('json spaces', 2);
-app.use(cors());
-const path = require('path');
 const config = require('./config');
+
+app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-connectDB();
-//====================================================
-
-const {
-    statusEndpoint,
-    downloaderEndpoints } = require('./routes');
-
-
-app.use('/', statusEndpoint);
-app.use('/api/download', downloaderEndpoints);
-
-
-app.use(express.static(path.join(__dirname, 'public')))
-//====================================================
+app.set('json spaces', 2);
 
 const allowedOrigins = [
     'http://localhost:3000',
@@ -36,9 +22,20 @@ const corsOptions = {
         }
     },
 };
-
 app.use(cors(corsOptions));
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+const { statusEndpoint, downloaderEndpoints } = require('./routes');
+app.use('/', statusEndpoint);
+app.use('/api/download', downloaderEndpoints);
+
+app.use((req, res) => {
+    res.status(404).sendFile(path.join(__dirname, 'public/404/index.html'));
+});
+
 app.use((err, req, res, next) => {
+    console.error(err.stack); 
     res.status(500).json({
         status: 500,
         success: false,
@@ -48,14 +45,8 @@ app.use((err, req, res, next) => {
         },
     });
 });
-//====================================================
 
-
-app.use((req, res, next) => {
-  res.status(404).sendFile(path.join(__dirname, 'public/404/index.html'))
-})
-
-
+// Server Start
 app.listen(config.port, () => {
     console.log(`✅ Server Live On: http://localhost:${config.port}`);
 });
