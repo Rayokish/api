@@ -24,6 +24,7 @@
         "path": "*",
         "pm2": "latest",
         "os": "*",
+        "cors: "*",
         "querystring": "*"
     }
 }
