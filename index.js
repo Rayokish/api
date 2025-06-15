@@ -26,7 +26,7 @@ app.use(cors(corsOptions));
 
 app.use(express.static(path.join(__dirname, 'public')));
 
-const { statusEndpoint, downloaderEndpoints } = require('./routes');
+const { statusEndpoints, downloaderEndpoints } = require('./routes');
 app.use('/', statusEndpoint);
 app.use('/api/download', downloaderEndpoints);
 
