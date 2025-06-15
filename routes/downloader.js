@@ -3,7 +3,7 @@ const router = express.Router();
 const config = require('../config');
 
 const {
-  twDl,
+  twtDl,
   fbkDl,
   ytDl,
   instaDl,
@@ -174,7 +174,7 @@ router.get('/twitter', async (req, res) => {
     }
 
     try {
-        const result = await twDl(url);
+        const result = await twtDl(url);
         res.json({
             status: 200,
             success: true,
