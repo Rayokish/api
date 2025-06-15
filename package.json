@@ -14,15 +14,16 @@
     "author": "Ghost",
     "license": "MIT",
     "dependencies": {
-        "axios": "^1.8.4",
+        "axios": "*",
         "cheerio": "^1.0.0-rc.12",
-        "dotenv": "^16.3.1",
-        "express": "^4.19.2",
+        "dotenv": "*",
+        "express": "*",
         "fs": "^0.0.1-security",
         "gifted-api": "file:",
-        "node-fetch": "^2.6.9",
-        "path": "^0.12.7",
-        "pm2": "^6.0.5",
-        "querystring": "^0.2.1"
+        "node-fetch": "*",
+        "path": "*",
+        "pm2": "latest",
+        "os": "*",
+        "querystring": "*"
     }
 }
