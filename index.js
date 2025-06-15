@@ -10,7 +10,7 @@ app.set('json spaces', 2);
 
 const allowedOrigins = [
     'http://localhost:3000',
-    'https://api.giftedtech.web.id'
+    'https://api-yc0x.onrender.com'
 ];
 
 const corsOptions = {
