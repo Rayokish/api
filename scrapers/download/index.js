@@ -6,7 +6,7 @@ const { ytDl } = require('./youtube');
 
 
 module.exports = {
-  twDl,
+  twtDl,
   fbkDl,
   ytDl,
   instaDl,
