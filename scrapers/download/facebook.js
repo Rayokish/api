@@ -1,52 +1,45 @@
-const cheerio = require('cheerio');
-const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
+const axios = require('axios');
 
-async function fbkDl(url) {
-  if (!url) {
-    throw new Error("URL is required");
-  }
-  
-  const params = new URLSearchParams();
-  params.append("URLz", url);
-  
-  try {
-    const response = await fetch("https://fdown.net/download.php", {
-      method: "POST",
-      body: params
-    });
-    
-    if (!response.ok) {
-      throw new Error("HTTP Error! Status: " + response.status);
+async function fbkDl(facebookUrl) {
+    try {
+    if (!facebookUrl) {
+            throw new Error('url parameter is required');
+        }
+
+        const targetUrl = `https://tooly.chative.io/facebook/video?url=${encodeURIComponent(facebookUrl)}`;
+
+        const headers = {
+            'authority': 'tooly.chative.io',
+            'accept': '*/*',
+            'accept-encoding': 'gzip, deflate, br, zstd',
+            'accept-language': 'en-US,en;q=0.9,zh-CN;q=0.8,zh;q=0.7',
+            'origin': 'https://chative.io',
+            'priority': 'u=1, i',
+            'referer': 'https://chative.io/',
+            'sec-ch-ua': '"Chromium";v="136", "Google Chrome";v="136", "Not.A/Brand";v="99"',
+            'sec-ch-ua-mobile': '?0',
+            'sec-ch-ua-platform': '"Windows"',
+            'sec-fetch-dest': 'empty',
+            'sec-fetch-mode': 'cors',
+            'sec-fetch-site': 'same-site',
+            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36'
+        };
+
+        const response = await axios.get(targetUrl, {
+            headers: headers
+        });
+
+        return response.data;
+
+    } catch (error) {
+        console.error('Error:', error.message);
+        return {
+            success: false,
+            message: 'Failed to fetch video data',
+            error: error.message
+        };
     }
-    
-    const html = await response.text();
-    const $ = cheerio.load(html);
-    
-    const title = $("div.lib-row.lib-header").text().trim();
-   // const desc = $("div.lib-row.lib-desc:nth-child(2)").text().replace("Description:", "").trim();
-    const duration = $("div.lib-row.lib-desc:nth-child(3)").text().replace("Duration:", "").trim();
-    const image = $("div.col-xs-6.col-xs-offset-3.no-padding.lib-item > div > div > div:nth-child(1) > img").attr("src");
-    const sdUrl = $("#sdlink").attr("href") || null;
-    const hdUrl = $("#hdlink").attr("href") || null;
-    
-    if (!sdUrl && !hdUrl) {
-      throw new Error("Invalid Facebook URL ❗");
-    }
-    
-    return {
-      title: title || 'No Video Title',
-      duration: duration,
-      thumbnail: image || 'No Thumbnail',
-      sd_video: sdUrl,
-      hd_video: hdUrl,
-    };
-  } catch (error) {
-    console.error("Error fetching the Facebook video:", error.message);
-    const response = {
-      error: error.message
-    };
-    return response;
-  }
-}
+};
+
 
 module.exports = { fbkDl };
