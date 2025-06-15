@@ -1,5 +1,5 @@
-const fetch = require("node-fetch");
 const cheerio = require("cheerio");
+const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
 
  async function instaDl(url) {
     if (!url) {
