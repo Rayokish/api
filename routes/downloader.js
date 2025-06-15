@@ -8,7 +8,7 @@ const {
   ytDl,
   instaDl,
   tiktokDl
-} = require('../scrapers/downloader');
+} = require('../scrapers/download');
 
 
 router.get('/ytmp3', async (req, res) => {
