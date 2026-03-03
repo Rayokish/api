@@ -14,8 +14,6 @@ class StatusMonitor {
             testUrl,
             status: 'unknown',
             lastCheck: null,
-            lastSuccess: null,
-            failCount: 0,
             responseTime: null,
             error: null
         });
@@ -43,16 +41,12 @@ class StatusMonitor {
                                  response.data.result && 
                                  !response.data.result.error;
 
-                if (isWorking) {
-                    endpoint.status = 'online';
-                    endpoint.failCount = 0;
-                    endpoint.error = null;
-                    endpoint.lastSuccess = new Date();
-                    workingCount++;
-                } else {
-                    endpoint.status = 'offline';
-                    endpoint.failCount++;
+                endpoint.status = isWorking ? 'online' : 'offline';
+                if (!isWorking) {
                     endpoint.error = response.data?.result?.error || 'Endpoint returned error';
+                } else {
+                    endpoint.error = null;
+                    workingCount++;
                 }
                 
                 endpoint.responseTime = responseTime;
@@ -60,7 +54,6 @@ class StatusMonitor {
 
             } catch (error) {
                 endpoint.status = 'offline';
-                endpoint.failCount++;
                 endpoint.error = error.code || error.message;
                 endpoint.lastCheck = new Date();
             }
@@ -145,6 +138,11 @@ statusMonitor.registerEndpoint(
     'AI Image', 
     '/api/ai/image', 
     'cat'
+);
+statusMonitor.registerEndpoint(
+    'AI TTS', 
+    '/api/ai/tts', 
+    'Hello world'
 );
 
 setInterval(() => {
