@@ -29,6 +29,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 const { statusEndpoints, downloaderEndpoints } = require('./routes');
 app.use('/', statusEndpoints);
 app.use('/api/download', downloaderEndpoints);
+app.use('/api/ephoto', ephotoEndpoints);
 
 app.use((req, res) => {
     res.status(404).sendFile(path.join(__dirname, 'public/404/index.html'));
