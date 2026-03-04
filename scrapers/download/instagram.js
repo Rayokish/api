@@ -1,45 +1,39 @@
-const cheerio = require("cheerio");
-const fetch = (...args) => import('node-fetch').then(({default: fetch}) => fetch(...args));
+const axios = require('axios');
 
- async function instaDl(url) {
-    if (!url) {
-      throw new Error("URL is required");
-    }
-    
+async function instaDl(url) {
     try {
-      const response = await fetch("https://snapdownloader.com/tools/instagram-downloader/download?url=" + encodeURIComponent(url), {
-        method: "GET",
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36",
-          Referer: "https://snapdownloader.com/"
+        if (!url) {
+            throw new Error('URL parameter is required');
         }
-      });
-      
-      if (!response.ok) {
-        throw new Error("HTTP Error! Status: " + response.status);
-      }
-      
-      const html = await response.text();
-      const $ = cheerio.load(html);
-      
-      const videoUrl = $("#dlsection > div > div > div.row.equal > div > div > div:nth-child(3) > a").attr("href");
-      const thumbnailUrl = $("#dlsection > div > div > div.row.equal > div > div > div:nth-child(4) > a").attr("href");
-      
-      if (!videoUrl) {
-        throw new Error("Failed to find the download link!");
-      }
-      
-      return {
-          thumbnail: thumbnailUrl || null,
-          download_url: videoUrl || null,
-      };
+
+        // Using indown.io API
+        const response = await axios.get(`https://indown.io/api`, {
+            params: { link: url },
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            },
+            timeout: 10000
+        });
+
+        if (response.data && response.data.data) {
+            const data = response.data.data;
+            return {
+                success: true,
+                video_url: data.video || data.url,
+                thumbnail: data.thumbnail,
+                title: data.title || 'Instagram Media'
+            };
+        }
+
+        throw new Error('Could not fetch media');
+
     } catch (error) {
-      console.error("Error fetching the Instagram video:", error.message);
-      const response = {
-        error: error.message
-      };
-      return response;
+        console.error('Instagram Error:', error.message);
+        return {
+            success: false,
+            error: error.message
+        };
     }
-  }
+}
 
 module.exports = { instaDl };
