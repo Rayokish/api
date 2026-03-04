@@ -1118,7 +1118,7 @@
             <a href="#" class="nav-item active">
                 <i class="fas fa-paint-brush"></i>
                 <span>Ephoto360</span>
-                <span class="nav-badge">8</span>
+                <span class="nav-badge">5</span>
             </a>
             <a href="../ai" class="nav-item">
                 <i class="fas fa-robot"></i>
@@ -1153,14 +1153,11 @@
             </div>
             <div class="try-form">
                 <select class="try-select" id="effectSelect">
-                    <option value="glitch">Glitch Effect</option>
-                    <option value="neon">Neon Sign</option>
-                    <option value="3d">3D Text</option>
-                    <option value="gold">Gold Text</option>
-                    <option value="graffiti">Graffiti</option>
-                    <option value="matrix">Matrix Style</option>
-                    <option value="cloud">Cloud Text</option>
-                    <option value="berry">Berry Text</option>
+                    <option value="deadpool">Deadpool Logo</option>
+                    <option value="comic-3d">3D Comic Style</option>
+                    <option value="dragon-ball">Dragon Ball Style</option>
+                    <option value="silver-3d">Glossy Silver 3D</option>
+                    <option value="colorful-neon">Colorful Neon</option>
                 </select>
                 <input type="text" class="try-input" id="textInput" placeholder="Enter your text..." value="GHOST">
                 <button class="try-button" onclick="generateEffect()">
@@ -1203,7 +1200,7 @@
             </div>
         </div>
         
-        <!-- Effects Grid -->
+        <!-- Effects Grid (Will be populated by API) -->
         <div class="effects-grid" id="effectsGrid"></div>
         
         <!-- API Endpoints Table -->
@@ -1225,113 +1222,71 @@
                     <tbody>
                         <tr>
                             <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Glitch Effect</div>
+                                <div class="endpoint-name">Deadpool Logo</div>
                                 <div class="endpoint-method">GET, JSON</div>
                             </td>
-                            <td data-label="DESCRIPTION">Create 3D glitch text effect</td>
+                            <td data-label="DESCRIPTION">Create text in Deadpool logo style</td>
                             <td data-label="REQUIRED">text</td>
                             <td data-label="STATUS">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-glitch"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="glitch" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
+                                    <button type="button" class="btn btn-success" id="status-deadpool"><i class="fas fa-check-circle"></i> Active</button>
+                                    <button class="btn btn-primary test-btn" data-endpoint="deadpool" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
                         </tr>
                         <tr>
                             <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Neon Sign</div>
+                                <div class="endpoint-name">3D Comic Style</div>
                                 <div class="endpoint-method">GET, JSON</div>
                             </td>
-                            <td data-label="DESCRIPTION">Create neon light sign effect</td>
+                            <td data-label="DESCRIPTION">Create 3D comic book text</td>
                             <td data-label="REQUIRED">text</td>
                             <td data-label="STATUS">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-neon"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="neon" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
+                                    <button type="button" class="btn btn-success" id="status-comic-3d"><i class="fas fa-check-circle"></i> Active</button>
+                                    <button class="btn btn-primary test-btn" data-endpoint="comic-3d" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
                         </tr>
                         <tr>
                             <td data-label="ENDPOINT">
-                                <div class="endpoint-name">3D Text</div>
+                                <div class="endpoint-name">Dragon Ball Style</div>
                                 <div class="endpoint-method">GET, JSON</div>
                             </td>
-                            <td data-label="DESCRIPTION">Create 3D text effect</td>
+                            <td data-label="DESCRIPTION">Create Dragon Ball Z style text</td>
                             <td data-label="REQUIRED">text</td>
                             <td data-label="STATUS">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-3d"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="3d" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
+                                    <button type="button" class="btn btn-success" id="status-dragon-ball"><i class="fas fa-check-circle"></i> Active</button>
+                                    <button class="btn btn-primary test-btn" data-endpoint="dragon-ball" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
                         </tr>
                         <tr>
                             <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Gold Text</div>
+                                <div class="endpoint-name">Glossy Silver 3D</div>
                                 <div class="endpoint-method">GET, JSON</div>
                             </td>
-                            <td data-label="DESCRIPTION">Create golden text effect</td>
+                            <td data-label="DESCRIPTION">Create glossy silver 3D text</td>
                             <td data-label="REQUIRED">text</td>
                             <td data-label="STATUS">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-gold"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="gold" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
+                                    <button type="button" class="btn btn-success" id="status-silver-3d"><i class="fas fa-check-circle"></i> Active</button>
+                                    <button class="btn btn-primary test-btn" data-endpoint="silver-3d" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
                         </tr>
                         <tr>
                             <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Graffiti</div>
+                                <div class="endpoint-name">Colorful Neon</div>
                                 <div class="endpoint-method">GET, JSON</div>
                             </td>
-                            <td data-label="DESCRIPTION">Create graffiti text effect</td>
+                            <td data-label="DESCRIPTION">Create colorful neon light text</td>
                             <td data-label="REQUIRED">text</td>
                             <td data-label="STATUS">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-graffiti"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="graffiti" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Matrix Style</div>
-                                <div class="endpoint-method">GET, JSON</div>
-                            </td>
-                            <td data-label="DESCRIPTION">Create matrix code style text</td>
-                            <td data-label="REQUIRED">text</td>
-                            <td data-label="STATUS">
-                                <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-matrix"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="matrix" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Cloud Text</div>
-                                <div class="endpoint-method">GET, JSON</div>
-                            </td>
-                            <td data-label="DESCRIPTION">Create cloud-shaped text</td>
-                            <td data-label="REQUIRED">text</td>
-                            <td data-label="STATUS">
-                                <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-cloud"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="cloud" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
-                                </div>
-                            </td>
-                        </tr>
-                        <tr>
-                            <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Berry Text</div>
-                                <div class="endpoint-method">GET, JSON</div>
-                            </td>
-                            <td data-label="DESCRIPTION">Create berry-inspired text</td>
-                            <td data-label="REQUIRED">text</td>
-                            <td data-label="STATUS">
-                                <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-berry"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="berry" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
+                                    <button type="button" class="btn btn-success" id="status-colorful-neon"><i class="fas fa-check-circle"></i> Active</button>
+                                    <button class="btn btn-primary test-btn" data-endpoint="colorful-neon" data-params='{"text":"GHOST"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
                         </tr>
@@ -1341,7 +1296,7 @@
         </div>
         
         <div class="footer">
-            <p>&copy; 2025 Ghost | All Rights Reserved | Made with <i class="fas fa-heart" style="color: var(--primary);"></i> in Kenya</p>
+            <p>&copy; 2026 Ghost | All Rights Reserved | Made with <i class="fas fa-heart" style="color: var(--primary);"></i> in Kenya</p>
         </div>
     </div>
     
@@ -1375,18 +1330,6 @@
     </div>
 
     <script>
-        // Effects data
-        const effects = [
-            { name: 'Glitch Effect', endpoint: 'glitch', icon: '🎮', desc: 'Create a glitchy, corrupted video effect' },
-            { name: 'Neon Sign', endpoint: 'neon', icon: '💡', desc: 'Make your text glow like a neon sign' },
-            { name: '3D Text', endpoint: '3d', icon: '📦', desc: 'Give your text a 3D perspective effect' },
-            { name: 'Gold Text', endpoint: 'gold', icon: '🏆', desc: 'Luxurious golden text effect' },
-            { name: 'Graffiti', endpoint: 'graffiti', icon: '🎨', desc: 'Urban street art graffiti style' },
-            { name: 'Matrix Style', endpoint: 'matrix', icon: '💻', desc: 'Matrix code-inspired text effect' },
-            { name: 'Cloud Text', endpoint: 'cloud', icon: '☁️', desc: 'Fluffy cloud-shaped text' },
-            { name: 'Berry Text', endpoint: 'berry', icon: '🍓', desc: 'Sweet berry-inspired text effect' }
-        ];
-
         // Initialize particles.js
         particlesJS("particles-js", {
             "particles": {
@@ -1532,28 +1475,51 @@
             }, 3000);
         }
 
-        // Load effects grid
-        function loadEffects() {
-            const grid = document.getElementById('effectsGrid');
-            grid.innerHTML = '';
+        // Load effects grid from API
+        async function loadEffects() {
+            try {
+                const response = await fetch('/api/ephoto/text-effects');
+                const data = await response.json();
+                
+                if (data.success && data.result.effects) {
+                    const grid = document.getElementById('effectsGrid');
+                    grid.innerHTML = '';
 
-            effects.forEach(effect => {
-                const card = document.createElement('div');
-                card.className = 'effect-card';
-                card.onclick = () => {
-                    document.getElementById('effectSelect').value = effect.endpoint;
-                    document.getElementById('textInput').focus();
-                };
-                
-                card.innerHTML = `
-                    <div class="effect-icon">${effect.icon}</div>
-                    <div class="effect-name">${effect.name}</div>
-                    <div class="effect-endpoint">/api/ephoto/text-effect/${effect.endpoint}?text=</div>
-                    <div class="effect-desc">${effect.desc}</div>
-                `;
-                
-                grid.appendChild(card);
-            });
+                    data.result.effects.forEach(effect => {
+                        // Extract endpoint name from URL
+                        const endpointMatch = effect.endpoint.match(/\/text-effect\/([^?]+)/);
+                        const endpoint = endpointMatch ? endpointMatch[1] : '';
+                        
+                        // Determine icon based on name
+                        let icon = '🎨';
+                        if (effect.name.includes('Deadpool')) icon = '🦸';
+                        else if (effect.name.includes('Comic')) icon = '📚';
+                        else if (effect.name.includes('Dragon')) icon = '🐉';
+                        else if (effect.name.includes('Silver')) icon = '🥈';
+                        else if (effect.name.includes('Neon')) icon = '🌈';
+                        
+                        const card = document.createElement('div');
+                        card.className = 'effect-card';
+                        card.onclick = () => {
+                            if (endpoint) {
+                                document.getElementById('effectSelect').value = endpoint;
+                                document.getElementById('textInput').focus();
+                            }
+                        };
+                        
+                        card.innerHTML = `
+                            <div class="effect-icon">${icon}</div>
+                            <div class="effect-name">${effect.name}</div>
+                            <div class="effect-endpoint">${effect.endpoint}</div>
+                            <div class="effect-desc">${effect.desc || 'Create stunning text effects'}</div>
+                        `;
+                        
+                        grid.appendChild(card);
+                    });
+                }
+            } catch (error) {
+                console.error('Failed to load effects:', error);
+            }
         }
 
         // Generate effect
@@ -1578,12 +1544,13 @@
                 document.getElementById('loading').classList.remove('show');
 
                 if (data.success) {
-                    // Get effect name
-                    const effectObj = effects.find(e => e.endpoint === effect);
+                    // Get effect name from select
+                    const select = document.getElementById('effectSelect');
+                    const effectName = select.options[select.selectedIndex].text;
                     
                     // Update result
                     document.getElementById('resultInfo').innerHTML = `
-                        <p><strong>Effect:</strong> ${effectObj?.name || effect}</p>
+                        <p><strong>Effect:</strong> ${effectName}</p>
                         <p><strong>Text:</strong> ${data.result.text}</p>
                     `;
                     document.getElementById('resultImage').src = data.result.image_url;
@@ -1628,7 +1595,7 @@
 
                 if (data.api && data.api.endpoints) {
                     // Check ephoto endpoints
-                    const ephotoEndpoints = ['Glitch', 'Neon', '3D', 'Gold', 'Graffiti', 'Matrix', 'Cloud', 'Berry'];
+                    const ephotoEndpoints = ['Deadpool', '3D Comic', 'Dragon Ball', 'Silver 3D', 'Colorful Neon'];
                     let allOnline = true;
                     let anyOnline = false;
                     
@@ -1636,7 +1603,14 @@
                         const endpoint = Object.entries(data.api.endpoints).find(([key]) => key.includes(name));
                         if (endpoint) {
                             const status = endpoint[1].status;
-                            const btn = document.getElementById(`status-${name.toLowerCase()}`);
+                            let btnId = '';
+                            if (name.includes('Deadpool')) btnId = 'status-deadpool';
+                            else if (name.includes('3D Comic')) btnId = 'status-comic-3d';
+                            else if (name.includes('Dragon Ball')) btnId = 'status-dragon-ball';
+                            else if (name.includes('Silver 3D')) btnId = 'status-silver-3d';
+                            else if (name.includes('Colorful Neon')) btnId = 'status-colorful-neon';
+                            
+                            const btn = document.getElementById(btnId);
                             if (btn) {
                                 if (status === 'online') {
                                     btn.className = 'btn btn-success';
