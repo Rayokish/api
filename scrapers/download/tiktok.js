@@ -1,20 +1,20 @@
 const axios = require('axios');
 
-async function tiktokDl(tiktokUrl) {
+async function tiktokDl(url) {
     try {
-        if (!tiktokUrl) {
+        if (!url) {
             throw new Error('URL parameter is required');
         }
 
         // Using TikWM API (reliable)
         const response = await axios.post('https://www.tikwm.com/api/', 
-            new URLSearchParams({ url: tiktokUrl, count: 12, cursor: 0, web: 1, hd: 1 }),
+            new URLSearchParams({ url: url, hd: 1 }),
             {
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
                     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
                 },
-                timeout: 15000
+                timeout: 10000
             }
         );
 
@@ -26,19 +26,17 @@ async function tiktokDl(tiktokUrl) {
                 audio_url: data.music,
                 thumbnail: data.cover,
                 title: data.title,
-                username: data.author?.unique_id || 'Unknown',
-                service: 'tikwm.com'
+                username: data.author?.unique_id || 'Unknown'
             };
         }
 
         throw new Error('Invalid response from service');
 
     } catch (error) {
-        console.error('TikTok Error:', error);
+        console.error('TikTok Error:', error.message);
         return {
             success: false,
-            error: error.message,
-            service: 'tikwm.com'
+            error: error.message
         };
     }
 }
