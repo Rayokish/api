@@ -19,62 +19,104 @@ class StatusMonitor {
         });
     }
 
+    async checkEndpoint(name, endpoint) {
+        const baseURL = `http://127.0.0.1:${config.port}`;
+
+        try {
+            const start = Date.now();
+
+            const response = await axios.get(
+                `${baseURL}${endpoint.path}?url=${encodeURIComponent(endpoint.testUrl)}`,
+                {
+                    timeout: 5000,
+                    validateStatus: false
+                }
+            );
+
+            const responseTime = Date.now() - start;
+            const data = response.data;
+
+            let isWorking = false;
+
+            if (data) {
+
+                // Standard API structure
+                if (data.success === true && data.result && !data.result.error) {
+                    isWorking = true;
+                }
+
+                // Direct scraper structure (TikTok etc)
+                if (data.success === true && data.video_url) {
+                    isWorking = true;
+                }
+
+                // Some scrapers return links directly
+                if (data.video || data.hd || data.sd) {
+                    isWorking = true;
+                }
+            }
+
+            endpoint.status = isWorking ? 'online' : 'offline';
+
+            if (!isWorking) {
+                endpoint.error =
+                    data?.result?.error ||
+                    data?.error ||
+                    'Invalid response format';
+            } else {
+                endpoint.error = null;
+            }
+
+            endpoint.responseTime = responseTime;
+            endpoint.lastCheck = new Date();
+
+            return isWorking;
+
+        } catch (error) {
+
+            endpoint.status = 'offline';
+            endpoint.error = error.code || error.message;
+            endpoint.lastCheck = new Date();
+            endpoint.responseTime = null;
+
+            return false;
+        }
+    }
+
     async checkAllEndpoints() {
+
         console.log('🔍 Running endpoint health check...');
-        
-        let workingCount = 0;
-        const totalEndpoints = this.endpoints.size;
+
+        const checks = [];
 
         for (const [name, endpoint] of this.endpoints) {
-            try {
-                const start = Date.now();
-                
-                const response = await axios.get(`http://localhost:${config.port}${endpoint.path}?url=${encodeURIComponent(endpoint.testUrl)}`, {
-                    timeout: 10000,
-                    validateStatus: false
-                });
-
-                const responseTime = Date.now() - start;
-                
-                const isWorking = response.data && 
-                                 response.data.success === true && 
-                                 response.data.result && 
-                                 !response.data.result.error;
-
-                endpoint.status = isWorking ? 'online' : 'offline';
-                if (!isWorking) {
-                    endpoint.error = response.data?.result?.error || 'Endpoint returned error';
-                } else {
-                    endpoint.error = null;
-                    workingCount++;
-                }
-                
-                endpoint.responseTime = responseTime;
-                endpoint.lastCheck = new Date();
-
-            } catch (error) {
-                endpoint.status = 'offline';
-                endpoint.error = error.code || error.message;
-                endpoint.lastCheck = new Date();
-            }
+            checks.push(this.checkEndpoint(name, endpoint));
         }
+
+        const results = await Promise.all(checks);
+
+        const workingCount = results.filter(Boolean).length;
+        const totalEndpoints = this.endpoints.size;
 
         if (workingCount === 0) {
             this.overallStatus = 'down';
-        } else if (workingCount < totalEndpoints) {
+        } 
+        else if (workingCount < totalEndpoints) {
             this.overallStatus = 'degraded';
-        } else {
+        } 
+        else {
             this.overallStatus = 'active';
         }
 
         this.lastCheck = new Date();
-        
+
         console.log(`✅ Health check complete: ${workingCount}/${totalEndpoints} endpoints working`);
         console.log(`📊 Overall Status: ${this.overallStatus}`);
     }
 
     getStatus() {
         const endpoints = {};
+
         for (const [name, data] of this.endpoints) {
             endpoints[name] = {
                 status: data.status,
@@ -88,7 +130,7 @@ class StatusMonitor {
             overall: this.overallStatus,
             lastCheck: this.lastCheck,
             uptime: process.uptime(),
-            endpoints: endpoints
+            endpoints
         };
     }
 
@@ -100,48 +142,56 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 statusMonitor.registerEndpoint(
-    'YouTube MP3', 
-    '/api/download/ytmp3', 
+    'YouTube MP3',
+    '/api/download/ytmp3',
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 );
+
 statusMonitor.registerEndpoint(
-    'YouTube MP4', 
-    '/api/download/ytmp4', 
+    'YouTube MP4',
+    '/api/download/ytmp4',
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 );
+
 statusMonitor.registerEndpoint(
-    'TikTok', 
-    '/api/download/tiktok', 
+    'TikTok',
+    '/api/download/tiktok',
     'https://www.tiktok.com/@charlidamelio/video/6808745830991154437'
 );
+
 statusMonitor.registerEndpoint(
-    'Instagram', 
-    '/api/download/instagram', 
+    'Instagram',
+    '/api/download/instagram',
     'https://www.instagram.com/p/CGQ0Y1hgwGx/'
 );
+
 statusMonitor.registerEndpoint(
-    'Facebook', 
-    '/api/download/facebook', 
+    'Facebook',
+    '/api/download/facebook',
     'https://www.facebook.com/watch/?v=1011741882036945'
 );
+
 statusMonitor.registerEndpoint(
-    'Twitter', 
-    '/api/download/twitter', 
-    'https://twitter.com/NASA/status/123456789'
+    'Twitter',
+    '/api/download/twitter',
+    'https://x.com/premierleague/status/2028994086254842054?s=20'
 );
+
 statusMonitor.registerEndpoint(
-    'AI Chat', 
-    '/api/ai/chat', 
+    'AI Chat',
+    '/api/ai/chat',
     'Hello'
 );
+
 statusMonitor.registerEndpoint(
-    'AI Image', 
-    '/api/ai/image', 
+    'AI Image',
+    '/api/ai/image',
     'cat'
 );
+
 statusMonitor.registerEndpoint(
-    'AI TTS', 
-    '/api/ai/tts', 
+    'AI TTS',
+    '/api/ai/tts',
     'Hello world'
 );
 
