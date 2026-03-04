@@ -1,50 +1,55 @@
-const axios = require('axios');
-const cheerio = require('cheerio');
+const axios = require("axios");
+const cheerio = require("cheerio");
+const qs = require("querystring");
 
-async function fbkDl(url) {
-    try {
-        if (!url) {
-            throw new Error('URL parameter is required');
-        }
-
-        // Using fdown.net
-        const response = await axios.get(`https://fdown.net/download.php`, {
-            params: { url: url },
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-            },
-            timeout: 10000
-        });
-
-        const $ = cheerio.load(response.data);
-        
-        // Find video URL
-        let videoUrl = null;
-        $('a').each((i, el) => {
-            const href = $(el).attr('href');
-            if (href && href.includes('.mp4')) {
-                videoUrl = href;
-                return false;
-            }
-        });
-
-        if (!videoUrl) {
-            throw new Error('Could not extract video URL');
-        }
-
-        return {
-            success: true,
-            video_url: videoUrl,
-            title: $('h3').text() || 'Facebook Video'
-        };
-
-    } catch (error) {
-        console.error('Facebook Error:', error.message);
-        return {
-            success: false,
-            error: error.message
-        };
+async function fbkDl(facebookUrl) {
+  try {
+    if (!facebookUrl) {
+      throw new Error("url parameter is required");
     }
+
+    const postData = qs.stringify({
+      k_exp: "",
+      k_token: "",
+      q: facebookUrl,
+      lang: "en"
+    });
+
+    const { data } = await axios.post(
+      "https://fbdown.net/download.php",
+      postData,
+      {
+        headers: {
+          "content-type": "application/x-www-form-urlencoded",
+          "user-agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+        }
+      }
+    );
+
+    const $ = cheerio.load(data);
+
+    const hd = $("#hdlink").attr("href");
+    const sd = $("#sdlink").attr("href");
+
+    if (!hd && !sd) {
+      return {
+        success: false,
+        message: "Video not found"
+      };
+    }
+
+    return {
+      success: true,
+      hd,
+      sd
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: error.message
+    };
+  }
 }
 
 module.exports = { fbkDl };
