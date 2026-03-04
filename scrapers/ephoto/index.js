@@ -1,19 +1,13 @@
-const { glitchEffect } = require('./glitch');
-const { neonEffect } = require('./neon');
-const { threeDEffect } = require('./threeD');
-const { goldEffect } = require('./gold');
-const { graffitiEffect } = require('./graffiti');
-const { matrixEffect } = require('./matrix');
-const { cloudEffect } = require('./cloud');
-const { berryEffect } = require('./berry');
+const { deadpoolEffect } = require('./deadpool');
+const { comic3dEffect } = require('./comic3d');
+const { dragonballEffect } = require('./dragonball');
+const { silver3dEffect } = require('./silver3d');
+const { colorfulNeonEffect } = require('./colorfulNeon');
 
 module.exports = {
-    glitchEffect,
-    neonEffect,
-    threeDEffect,
-    goldEffect,
-    graffitiEffect,
-    matrixEffect,
-    cloudEffect,
-    berryEffect
+    deadpoolEffect,
+    comic3dEffect,
+    dragonballEffect,
+    silver3dEffect,
+    colorfulNeonEffect
 };
