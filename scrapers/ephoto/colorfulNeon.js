@@ -1,86 +1,77 @@
-const axios = require('axios');
-const cheerio = require('cheerio');
+const axios = require("axios")
+const cheerio = require("cheerio")
 
 async function colorfulNeonEffect(text) {
-    try {
-        const url = 'https://en.ephoto360.com/create-colorful-neon-light-text-effects-online-797.html';
-        
-        // Get the page
-        const { data } = await axios.get(url, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
-                'Accept-Language': 'en-US,en;q=0.5',
-                'Connection': 'keep-alive',
-                'Upgrade-Insecure-Requests': '1'
-            }
-        });
-        
-        const $ = cheerio.load(data);
-        
-        // Find the token - Ephoto360 usually uses _token
-        let token = $('input[name="_token"]').val();
-        
-        // If not found, try alternative selectors
-        if (!token) {
-            token = $('input[name="token"]').val();
-        }
-        if (!token) {
-            token = $('meta[name="csrf-token"]').attr('content');
-        }
-        
-        if (!token) {
-            throw new Error('Could not find token - the page structure may have changed');
-        }
 
-        // Prepare form data
-        const formData = new URLSearchParams();
-        formData.append('text', text);
-        formData.append('submit', '1');
-        formData.append('_token', token);
+const BASE = "https://en.ephoto360.com"
+const PAGE = BASE + "/create-colorful-neon-light-text-effects-online-797.html"
 
-        // Submit the form
-        const response = await axios.post(url, formData.toString(), {
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-                'Referer': url,
-                'Origin': 'https://en.ephoto360.com'
-            },
-            maxRedirects: 5
-        });
+try {
 
-        const $$ = cheerio.load(response.data);
-        
-        // Look for the download button or result image
-        let imageUrl = $$('.btn-download').attr('href');
-        
-        if (!imageUrl) {
-            // Try to find any image that might be the result
-            $$('img').each((i, img) => {
-                const src = $$(img).attr('src');
-                if (src && (src.includes('result') || src.includes('effect'))) {
-                    imageUrl = src;
-                    return false;
-                }
-            });
-        }
+const client = axios.create({
+headers: {
+"User-Agent": "Mozilla/5.0",
+"Accept": "text/html,application/xhtml+xml",
+}
+})
 
-        if (!imageUrl) {
-            throw new Error('Could not extract image URL');
-        }
+/*
+STEP 1
+Load page
+*/
 
-        // Make sure URL is absolute
-        if (!imageUrl.startsWith('http')) {
-            imageUrl = 'https://en.ephoto360.com' + imageUrl;
-        }
+const res = await client.get(PAGE)
 
-        return imageUrl;
+const $ = cheerio.load(res.data)
 
-    } catch (error) {
-        console.error('Colorful Neon error:', error.message);
-        throw new Error(`Colorful Neon effect error: ${error.message}`);
-    }
+const token = $('input[name="_token"]').val()
+
+if (!token) throw "Token not found"
+
+/*
+STEP 2
+Create image
+*/
+
+const form = new URLSearchParams()
+
+form.append("_token", token)
+form.append("text[]", text)
+form.append("submit", "GO")
+
+const create = await client.post(
+BASE + "/effect/create-image",
+form.toString(),
+{
+headers:{
+"Content-Type":"application/x-www-form-urlencoded",
+Referer: PAGE
+}
+}
+)
+
+/*
+STEP 3
+Open result page
+*/
+
+const result = await client.get(create.request.res.responseUrl)
+
+const $$ = cheerio.load(result.data)
+
+let image = $$("div#result img").attr("src")
+
+if(!image) throw "Image not found"
+
+if(!image.startsWith("http")) image = BASE + image
+
+return image
+
+}
+catch(err){
+throw new Error("Ephoto360 Error: " + err)
 }
 
-module.exports = { colorfulNeonEffect };
+}
+
+module.exports = { colorfulNeonEffect }
