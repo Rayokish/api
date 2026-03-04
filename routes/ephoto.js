@@ -1,174 +1,44 @@
-// routes/ephoto.js - Create new route file
 const express = require('express');
 const router = express.Router();
 const config = require('../config');
-const axios = require('axios');
-const cheerio = require('cheerio');
+const {
+    glitchEffect,
+    neonEffect,
+    threeDEffect,
+    goldEffect,
+    graffitiEffect,
+    matrixEffect,
+    cloudEffect,
+    berryEffect
+} = require('../scrapers/ephoto');
 
-// 1. Text Effects / Logos
-router.get('/text-effect', async (req, res) => {
-    const { text, style = '1' } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
+// Glitch effect
+router.get('/text-effect/glitch', async (req, res) => {
     try {
-        // Styles: 1-glitch, 2-neon, 3-3d, 4-gold, 5-graffiti
-        const result = await ephotoTextEffect(text, style);
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
+
+        const imageUrl = await glitchEffect(text);
+
         res.json({
             status: 200,
             success: true,
             creator: config.creator,
             result: {
-                title: `Text Effect - Style ${style}`,
-                image_url: result,
-                text: text
-            }
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message
-        });
-    }
-});
-
-// 2. Birthday Frames/Cards
-router.get('/birthday-card', async (req, res) => {
-    const { name, age } = req.query;
-    if (!name) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Name parameter is required"
-        });
-    }
-    
-    try {
-        const result = await ephotoBirthdayCard(name, age || '');
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result: {
-                title: `Birthday Card for ${name}`,
-                image_url: result,
-                name: name,
-                age: age || ''
-            }
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message
-        });
-    }
-});
-
-// 3. Photo Frames (Add text to frame)
-router.get('/photo-frame', async (req, res) => {
-    const { text, style = 'love' } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
-    try {
-        // styles: love, heart, romantic, couple, valentine
-        const result = await ephotoPhotoFrame(text, style);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result: {
-                title: `${style} Photo Frame`,
-                image_url: result,
-                text: text
-            }
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message
-        });
-    }
-});
-
-// 4. Glitch Effect
-router.get('/glitch', async (req, res) => {
-    const { text } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
-    try {
-        const result = await ephotoGlitchEffect(text);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result: {
-                title: 'Glitch Effect',
-                image_url: result,
-                text: text
-            }
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message
-        });
-    }
-});
-
-// 5. Neon Sign Effect
-router.get('/neon', async (req, res) => {
-    const { text, color = 'blue' } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
-    try {
-        const result = await ephotoNeonSign(text, color);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result: {
-                title: 'Neon Sign Effect',
-                image_url: result,
+                effect: 'Glitch Effect',
                 text: text,
-                color: color
+                image_url: imageUrl
             }
         });
+
     } catch (error) {
         res.status(500).json({
             status: 500,
@@ -179,99 +49,33 @@ router.get('/neon', async (req, res) => {
     }
 });
 
-// 6. 3D Text Effect
-router.get('/3d-text', async (req, res) => {
-    const { text } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
+// Neon effect
+router.get('/text-effect/neon', async (req, res) => {
     try {
-        const result = await ephoto3DText(text);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result: {
-                title: '3D Text Effect',
-                image_url: result,
-                text: text
-            }
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message
-        });
-    }
-});
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
 
-// 7. Facebook/Cover Photo
-router.get('/cover-photo', async (req, res) => {
-    const { text, style = 'facebook' } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
-    try {
-        const result = await ephotoCoverPhoto(text, style);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result: {
-                title: `${style} Cover Photo`,
-                image_url: result,
-                text: text
-            }
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message
-        });
-    }
-});
+        const imageUrl = await neonEffect(text);
 
-// 8. Game Effect (PUBG, Free Fire, etc.)
-router.get('/game-effect', async (req, res) => {
-    const { text, game = 'pubg' } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
-    try {
-        const result = await ephotoGameEffect(text, game);
         res.json({
             status: 200,
             success: true,
             creator: config.creator,
             result: {
-                title: `${game.toUpperCase()} Text Effect`,
-                image_url: result,
+                effect: 'Neon Sign',
                 text: text,
-                game: game
+                image_url: imageUrl
             }
         });
+
     } catch (error) {
         res.status(500).json({
             status: 500,
@@ -282,65 +86,33 @@ router.get('/game-effect', async (req, res) => {
     }
 });
 
-// 9. Logo Creator
-router.get('/logo', async (req, res) => {
-    const { text, style = 'modern' } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
+// 3D effect
+router.get('/text-effect/3d', async (req, res) => {
     try {
-        const result = await ephotoLogo(text, style);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result: {
-                title: `${style} Logo`,
-                image_url: result,
-                text: text
-            }
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message
-        });
-    }
-});
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
 
-// 10. Romantic Text Effect
-router.get('/romantic', async (req, res) => {
-    const { text, name } = req.query;
-    if (!text) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Text parameter is required"
-        });
-    }
-    
-    try {
-        const result = await ephotoRomantic(text, name || '');
+        const imageUrl = await threeDEffect(text);
+
         res.json({
             status: 200,
             success: true,
             creator: config.creator,
             result: {
-                title: 'Romantic Text Effect',
-                image_url: result,
+                effect: '3D Text',
                 text: text,
-                name: name || ''
+                image_url: imageUrl
             }
         });
+
     } catch (error) {
         res.status(500).json({
             status: 500,
@@ -349,6 +121,212 @@ router.get('/romantic', async (req, res) => {
             error: error.message
         });
     }
+});
+
+// Gold effect
+router.get('/text-effect/gold', async (req, res) => {
+    try {
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
+
+        const imageUrl = await goldEffect(text);
+
+        res.json({
+            status: 200,
+            success: true,
+            creator: config.creator,
+            result: {
+                effect: 'Gold Text',
+                text: text,
+                image_url: imageUrl
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            status: 500,
+            success: false,
+            creator: config.creator,
+            error: error.message
+        });
+    }
+});
+
+// Graffiti effect
+router.get('/text-effect/graffiti', async (req, res) => {
+    try {
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
+
+        const imageUrl = await graffitiEffect(text);
+
+        res.json({
+            status: 200,
+            success: true,
+            creator: config.creator,
+            result: {
+                effect: 'Graffiti',
+                text: text,
+                image_url: imageUrl
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            status: 500,
+            success: false,
+            creator: config.creator,
+            error: error.message
+        });
+    }
+});
+
+// Matrix effect
+router.get('/text-effect/matrix', async (req, res) => {
+    try {
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
+
+        const imageUrl = await matrixEffect(text);
+
+        res.json({
+            status: 200,
+            success: true,
+            creator: config.creator,
+            result: {
+                effect: 'Matrix Style',
+                text: text,
+                image_url: imageUrl
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            status: 500,
+            success: false,
+            creator: config.creator,
+            error: error.message
+        });
+    }
+});
+
+// Cloud effect
+router.get('/text-effect/cloud', async (req, res) => {
+    try {
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
+
+        const imageUrl = await cloudEffect(text);
+
+        res.json({
+            status: 200,
+            success: true,
+            creator: config.creator,
+            result: {
+                effect: 'Cloud Text',
+                text: text,
+                image_url: imageUrl
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            status: 500,
+            success: false,
+            creator: config.creator,
+            error: error.message
+        });
+    }
+});
+
+// Berry effect
+router.get('/text-effect/berry', async (req, res) => {
+    try {
+        const { text } = req.query;
+        
+        if (!text) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Text parameter is required"
+            });
+        }
+
+        const imageUrl = await berryEffect(text);
+
+        res.json({
+            status: 200,
+            success: true,
+            creator: config.creator,
+            result: {
+                effect: 'Berry Text',
+                text: text,
+                image_url: imageUrl
+            }
+        });
+
+    } catch (error) {
+        res.status(500).json({
+            status: 500,
+            success: false,
+            creator: config.creator,
+            error: error.message
+        });
+    }
+});
+
+// List all available effects
+router.get('/text-effects', (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        creator: config.creator,
+        result: {
+            effects: [
+                { name: 'Glitch Effect', endpoint: '/api/ephoto/text-effect/glitch?text=' },
+                { name: 'Neon Sign', endpoint: '/api/ephoto/text-effect/neon?text=' },
+                { name: '3D Text', endpoint: '/api/ephoto/text-effect/3d?text=' },
+                { name: 'Gold Text', endpoint: '/api/ephoto/text-effect/gold?text=' },
+                { name: 'Graffiti', endpoint: '/api/ephoto/text-effect/graffiti?text=' },
+                { name: 'Matrix Style', endpoint: '/api/ephoto/text-effect/matrix?text=' },
+                { name: 'Cloud Text', endpoint: '/api/ephoto/text-effect/cloud?text=' },
+                { name: 'Berry Text', endpoint: '/api/ephoto/text-effect/berry?text=' }
+            ]
+        }
+    });
 });
 
 module.exports = router;
