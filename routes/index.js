@@ -4,5 +4,6 @@ const ephotoEndpoints = require('./ephoto');
 
 module.exports = {
     statusEndpoints,
-    downloaderEndpoints
+    downloaderEndpoints,
+    ephotoEndpoints
 };
