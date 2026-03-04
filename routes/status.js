@@ -3,6 +3,7 @@ const router = express.Router();
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
+const statusMonitor = require('../middleware/statusMonitor'); // Add this line
 const startTime = Date.now();
 
 const UPDATE_INTERVAL = 1000; // 1 second
@@ -115,14 +116,38 @@ router.get('/runtime', (req, res) => {
   });
 });
 
+// UPDATED status endpoint with endpoint health
 router.get('/status', (req, res) => {
   const stats = readStatsFile() || {};
+  const health = statusMonitor.getStatus(); // Get endpoint health
+  
   res.json({
-    runtime: stats.runtime || '0s',
-    memory: `${stats.memoryUsage?.free || '0'} / ${stats.memoryUsage?.total || '0'}`,
-    totalRequests: stats.totalRequests || 0,
-    lastUpdated: stats.lastUpdated ? new Date(stats.lastUpdated).toISOString() : 'Never'
+    server: {
+      runtime: stats.runtime || '0s',
+      memory: `${stats.memoryUsage?.free || '0'} / ${stats.memoryUsage?.total || '0'}`,
+      totalRequests: stats.totalRequests || 0,
+      lastUpdated: stats.lastUpdated ? new Date(stats.lastUpdated).toISOString() : 'Never',
+      uptime: runtime(process.uptime())
+    },
+    api: {
+      status: health.overall, // 'active', 'degraded', or 'down'
+      lastCheck: health.lastCheck,
+      endpoints: health.endpoints // Shows each endpoint's status
+    }
   });
+});
+
+// New quick health check endpoint
+router.get('/health', (req, res) => {
+  const health = statusMonitor.getStatus();
+  
+  if (health.overall === 'active') {
+    res.status(200).json({ status: 'OK' });
+  } else if (health.overall === 'degraded') {
+    res.status(207).json({ status: 'DEGRADED' });
+  } else {
+    res.status(503).json({ status: 'DOWN' });
+  }
 });
 
 module.exports = router;
