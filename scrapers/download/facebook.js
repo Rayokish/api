@@ -1,45 +1,50 @@
 const axios = require('axios');
+const cheerio = require('cheerio');
 
-async function fbkDl(facebookUrl) {
+async function fbkDl(url) {
     try {
-    if (!facebookUrl) {
-            throw new Error('url parameter is required');
+        if (!url) {
+            throw new Error('URL parameter is required');
         }
 
-        const targetUrl = `https://tooly.chative.io/facebook/video?url=${encodeURIComponent(facebookUrl)}`;
-
-        const headers = {
-            'authority': 'tooly.chative.io',
-            'accept': '*/*',
-            'accept-encoding': 'gzip, deflate, br, zstd',
-            'accept-language': 'en-US,en;q=0.9,zh-CN;q=0.8,zh;q=0.7',
-            'origin': 'https://chative.io',
-            'priority': 'u=1, i',
-            'referer': 'https://chative.io/',
-            'sec-ch-ua': '"Chromium";v="136", "Google Chrome";v="136", "Not.A/Brand";v="99"',
-            'sec-ch-ua-mobile': '?0',
-            'sec-ch-ua-platform': '"Windows"',
-            'sec-fetch-dest': 'empty',
-            'sec-fetch-mode': 'cors',
-            'sec-fetch-site': 'same-site',
-            'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36'
-        };
-
-        const response = await axios.get(targetUrl, {
-            headers: headers
+        // Using fdown.net
+        const response = await axios.get(`https://fdown.net/download.php`, {
+            params: { url: url },
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            },
+            timeout: 10000
         });
 
-        return response.data;
+        const $ = cheerio.load(response.data);
+        
+        // Find video URL
+        let videoUrl = null;
+        $('a').each((i, el) => {
+            const href = $(el).attr('href');
+            if (href && href.includes('.mp4')) {
+                videoUrl = href;
+                return false;
+            }
+        });
+
+        if (!videoUrl) {
+            throw new Error('Could not extract video URL');
+        }
+
+        return {
+            success: true,
+            video_url: videoUrl,
+            title: $('h3').text() || 'Facebook Video'
+        };
 
     } catch (error) {
-        console.error('Error:', error.message);
+        console.error('Facebook Error:', error.message);
         return {
             success: false,
-            message: 'Failed to fetch video data',
             error: error.message
         };
     }
-};
-
+}
 
 module.exports = { fbkDl };
