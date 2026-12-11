@@ -2,11 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>GHOST API | DASHBOARD</title>
+    <title>KISH API | DASHBOARD</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Ghost Api Dashboard - Multi-Platform Downloader & AI Services">
-    <meta name="keywords" content="API, Downloader, YouTube, TikTok, Instagram, Facebook, Twitter, AI, Chat, Image Generation">
-    <meta name="author" content="Ghost">
+    <meta name="description" content="Kish Api Dashboard">
     <link rel="icon" href="https://telegra.ph/file/a2404cf4912a775f17164.jpg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
@@ -19,9 +17,6 @@
             --light: #ffffff;
             --highlight: #ff00ff;
             --sidebar-width: 280px;
-            --success: #00ff88;
-            --warning: #ffaa00;
-            --danger: #ff4444;
         }
         
         @keyframes float {
@@ -36,11 +31,6 @@
             100% { box-shadow: 0 0 0 0 rgba(0, 247, 255, 0); }
         }
         
-        @keyframes vinylSpin {
-            from { transform: rotate(0deg); }
-            to { transform: rotate(360deg); }
-        }
-        
         @keyframes slideIn {
             from { transform: translateX(-100%); }
             to { transform: translateX(0); }
@@ -49,11 +39,6 @@
         @keyframes textGlow {
             0%, 100% { text-shadow: 0 0 5px var(--primary); }
             50% { text-shadow: 0 0 20px var(--primary); }
-        }
-        
-        @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
         }
         
         body {
@@ -263,30 +248,6 @@
             margin-right: 10px;
         }
         
-        .api-status-badge {
-            padding: 5px 10px;
-            border-radius: 20px;
-            font-size: 0.8rem;
-            font-weight: bold;
-            background: rgba(0, 247, 255, 0.1);
-            border: 1px solid var(--primary);
-        }
-        
-        .api-status-badge.online {
-            color: var(--success);
-            border-color: var(--success);
-        }
-        
-        .api-status-badge.degraded {
-            color: var(--warning);
-            border-color: var(--warning);
-        }
-        
-        .api-status-badge.offline {
-            color: var(--danger);
-            border-color: var(--danger);
-        }
-        
         /* Card Grid */
         .card-grid {
             display: grid;
@@ -297,7 +258,6 @@
         
         .card {
             background: rgba(20, 20, 40, 0.6);
-            backdrop-filter: blur(5px);
             border-radius: 15px;
             padding: 20px;
             box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
@@ -329,16 +289,9 @@
             text-align: right;
         }
         
-        .card-value small {
-            font-size: 0.8rem;
-            color: rgba(255, 255, 255, 0.6);
-            font-weight: normal;
-        }
-        
         /* Dashboard Sections */
         .dashboard-section {
             background: rgba(20, 20, 40, 0.6);
-            backdrop-filter: blur(5px);
             border-radius: 15px;
             padding: 20px;
             margin: 20px;
@@ -378,121 +331,56 @@
             text-decoration: underline;
         }
         
-        /* Endpoint Grid */
-        .endpoint-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-            gap: 15px;
-        }
-        
-        .endpoint-item {
-            background: rgba(0, 0, 0, 0.3);
-            border-radius: 10px;
-            padding: 15px;
-            border-left: 3px solid var(--primary);
-        }
-        
-        .endpoint-name {
-            display: flex;
-            align-items: center;
-            margin-bottom: 10px;
-        }
-        
-        .endpoint-name i {
-            color: var(--primary);
-            margin-right: 8px;
-        }
-        
-        .endpoint-name span {
-            font-weight: bold;
-            color: var(--light);
-        }
-        
-        .endpoint-status {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 5px;
-        }
-        
-        .status-badge {
-            padding: 3px 10px;
-            border-radius: 12px;
-            font-size: 0.7rem;
-            font-weight: bold;
-        }
-        
-        .status-badge.online {
-            background: rgba(0, 255, 136, 0.2);
-            color: var(--success);
-            border: 1px solid var(--success);
-        }
-        
-        .status-badge.offline {
-            background: rgba(255, 68, 68, 0.2);
-            color: var(--danger);
-            border: 1px solid var(--danger);
-        }
-        
-        .endpoint-time {
-            font-size: 0.7rem;
-            color: rgba(255, 255, 255, 0.5);
-        }
-        
-        /* Total Requests Counter */
-        .total-requests {
+        .api-key-btn {
             background: linear-gradient(135deg, var(--primary), var(--secondary));
             color: var(--dark);
             font-weight: bold;
-            padding: 15px 20px;
-            border-radius: 10px;
-            margin: 20px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            box-shadow: 0 5px 15px rgba(0, 247, 255, 0.3);
+            padding: 8px 15px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
             animation: pulse 2s infinite;
-            position: relative;
-            overflow: hidden;
         }
         
-        .total-requests::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: -100%;
-            width: 100%;
-            height: 100%;
-            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-            animation: shine 3s infinite;
+        .api-key-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 247, 255, 0.4);
         }
         
-        @keyframes shine {
-            to { left: 100%; }
+        .api-key-display {
+            display: flex;
+            align-items: center;
+            gap: 10px;
         }
         
-        .total-requests-label {
-            font-size: 1.1rem;
-            position: relative;
-            z-index: 1;
+        .api-key-display code {
+            color: var(--primary);
+            font-size: 1.2rem;
+            font-family: monospace;
         }
         
-        .total-requests-value {
-            font-size: 2rem;
-            font-weight: bold;
-            text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-            position: relative;
-            z-index: 1;
+        .changelog-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
         }
         
-        .total-requests-icon {
-            font-size: 2.5rem;
-            opacity: 0.5;
-            position: relative;
-            z-index: 1;
+        .changelog-item {
+            padding: 10px 0;
+            border-bottom: 1px dashed rgba(0, 247, 255, 0.1);
         }
         
-        /* Contact Links */
+        .changelog-item:last-child {
+            border-bottom: none;
+        }
+        
+        .changelog-item::before {
+            content: "▹";
+            color: var(--primary);
+            margin-right: 10px;
+        }
+        
         .contact-links {
             display: grid;
             grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -546,7 +434,6 @@
         
         .modal-container {
             background: rgba(20, 20, 40, 0.95);
-            backdrop-filter: blur(10px);
             border-radius: 15px;
             width: 90%;
             max-width: 500px;
@@ -597,28 +484,49 @@
             max-height: 60vh;
         }
         
-        /* Loading Spinner */
-        .loading-spinner {
-            display: inline-block;
-            width: 20px;
-            height: 20px;
-            border: 3px solid rgba(0, 247, 255, 0.3);
-            border-radius: 50%;
-            border-top-color: var(--primary);
-            animation: spin 1s ease-in-out infinite;
+        .response-container {
+            margin-top: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            padding: 15px;
+            position: relative;
+            max-height: 300px;
+            overflow-y: auto;
         }
         
-        .loading-container {
+        .response-header {
             display: flex;
-            justify-content: center;
+            justify-content: space-between;
             align-items: center;
-            padding: 40px;
+            margin-bottom: 10px;
         }
         
-        .loading-spinner.large {
-            width: 40px;
-            height: 40px;
-            border-width: 4px;
+        .response-title {
+            margin: 0;
+            color: var(--primary);
+            font-size: 1rem;
+        }
+        
+        .btn-copy {
+            background: rgba(0, 247, 255, 0.1);
+            color: var(--primary);
+            border: 1px solid var(--primary);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        
+        .btn-copy:hover {
+            background: rgba(0, 247, 255, 0.2);
+        }
+        
+        .response-content {
+            font-family: monospace;
+            white-space: pre-wrap;
+            color: var(--light);
+            font-size: 0.9rem;
         }
         
         /* Footer */
@@ -651,14 +559,13 @@
             color: var(--dark);
             border: none;
             border-radius: 50px;
-            padding: 12px 25px;
+            padding: 12px 20px;
             font-weight: bold;
             cursor: pointer;
             box-shadow: 0 5px 15px rgba(0, 247, 255, 0.3);
             transition: all 0.3s ease;
             display: flex;
             align-items: center;
-            gap: 10px;
         }
         
         .music-btn:hover {
@@ -667,114 +574,7 @@
         }
         
         .music-btn i {
-            font-size: 1.2rem;
-        }
-        
-        .music-btn.playing {
-            animation: pulse 2s infinite;
-        }
-        
-        /* Now Playing Indicator */
-        .now-playing {
-            position: fixed;
-            bottom: 90px;
-            right: 20px;
-            background: rgba(20, 20, 40, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 10px;
-            padding: 10px 15px;
-            border: 1px solid var(--primary);
-            display: none;
-            align-items: center;
-            gap: 10px;
-            z-index: 999;
-        }
-        
-        .now-playing.show {
-            display: flex;
-        }
-        
-        .vinyl-icon {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            background: linear-gradient(135deg, #333, #000);
-            border: 2px solid var(--primary);
-            animation: vinylSpin 4s linear infinite;
-            position: relative;
-        }
-        
-        .vinyl-icon::after {
-            content: '';
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            width: 8px;
-            height: 8px;
-            background: var(--primary);
-            border-radius: 50%;
-        }
-        
-        .song-info {
-            display: flex;
-            flex-direction: column;
-        }
-        
-        .song-name {
-            font-size: 0.9rem;
-            font-weight: bold;
-            color: var(--primary);
-        }
-        
-        .song-artist {
-            font-size: 0.7rem;
-            color: rgba(255, 255, 255, 0.6);
-        }
-        
-        /* Volume Slider */
-        .volume-control {
-            position: absolute;
-            bottom: 70px;
-            right: 0;
-            background: rgba(20, 20, 40, 0.95);
-            backdrop-filter: blur(10px);
-            border-radius: 10px;
-            padding: 15px;
-            display: none;
-            border: 1px solid var(--primary);
-            min-width: 200px;
-        }
-        
-        .volume-control.show {
-            display: block;
-        }
-        
-        .volume-slider {
-            width: 100%;
-            height: 5px;
-            -webkit-appearance: none;
-            background: linear-gradient(90deg, var(--primary), var(--secondary));
-            border-radius: 5px;
-            outline: none;
-            margin: 10px 0;
-        }
-        
-        .volume-slider::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            width: 15px;
-            height: 15px;
-            background: var(--light);
-            border-radius: 50%;
-            cursor: pointer;
-            border: 2px solid var(--primary);
-        }
-        
-        .volume-label {
-            display: flex;
-            justify-content: space-between;
-            color: var(--light);
-            font-size: 0.8rem;
+            margin-right: 8px;
         }
         
         /* Responsive Adjustments */
@@ -804,10 +604,6 @@
             .card-grid {
                 grid-template-columns: 1fr;
             }
-            
-            .contact-links {
-                grid-template-columns: 1fr;
-            }
         }
         
         /* Disable scrolling when sidebar is open */
@@ -815,48 +611,10 @@
             overflow: hidden;
             height: 100vh;
         }
-        
-        /* Toast Notification */
-        .toast {
-            position: fixed;
-            bottom: 20px;
-            left: 50%;
-            transform: translateX(-50%) translateY(100px);
-            background: rgba(20, 20, 40, 0.95);
-            backdrop-filter: blur(10px);
-            color: var(--light);
-            padding: 12px 24px;
-            border-radius: 8px;
-            border-left: 3px solid var(--primary);
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-            z-index: 3000;
-            transition: all 0.3s ease;
-            opacity: 0;
-        }
-        
-        .toast.show {
-            transform: translateX(-50%) translateY(0);
-            opacity: 1;
-        }
-        
-        .toast.success {
-            border-left-color: var(--success);
-        }
-        
-        .toast.error {
-            border-left-color: var(--danger);
-        }
-        
-        .toast.warning {
-            border-left-color: var(--warning);
-        }
     </style>
 </head>
 <body>
     <div id="particles-js"></div>
-    
-    <!-- Toast Notification -->
-    <div class="toast" id="toast"></div>
     
     <!-- Page Overlay -->
     <div class="page-overlay"></div>
@@ -869,7 +627,7 @@
             <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Ghost" class="profile-img">
             <div class="profile-info">
                 <h5>Ghost API</h5>
-                <p>Made in Kenya 🇰🇪</p>
+                <p>Made in Kenya</p>
             </div>
         </div>
         
@@ -881,22 +639,6 @@
             <a href="../downloader" class="nav-item">
                 <i class="fas fa-download"></i>
                 <span>Downloader</span>
-            </a>
-            <a href="../ai" class="nav-item">
-                <i class="fas fa-robot"></i>
-                <span>AI Services</span>
-            </a>
-            <a href="../ephoto" class="nav-item">
-                <i class="fas fa-paint-brush"></i>
-                <span>Ephoto360</span>
-            </a>
-            <a href="/status" class="nav-item">
-                <i class="fas fa-heartbeat"></i>
-                <span>Status</span>
-            </a>
-            <a href="/docs" class="nav-item">
-                <i class="fas fa-book"></i>
-                <span>Documentation</span>
             </a>
         </div>
     </div>
@@ -912,7 +654,7 @@
                 <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Ghost API Logo">
                 GHOST APIs
             </h2>
-            <div class="api-status-badge" id="apiStatusBadge">Loading...</div>
+            <div></div> <!-- Empty div for alignment -->
         </div>
         
         <!-- Stats Cards -->
@@ -920,126 +662,33 @@
             <div class="card">
                 <i class="fas fa-signal card-icon"></i>
                 <h3 class="card-title">Your IP Address</h3>
-                <div class="card-value" id="ipaddress">
-                    <div class="loading-spinner"></div>
-                </div>
+                <div class="card-value" id="ipaddress">Loading...</div>
             </div>
             
             <div class="card">
                 <i class="fas fa-battery-three-quarters card-icon"></i>
                 <h3 class="card-title">Your Battery</h3>
-                <div class="card-value" id="batteryLevel">
-                    <div class="loading-spinner"></div>
-                </div>
+                <div class="card-value" id="batteryLevel">Loading...</div>
             </div>
             
             <div class="card">
                 <i class="fas fa-clock card-icon"></i>
                 <h3 class="card-title">Server Runtime</h3>
-                <div class="card-value" id="runtime">
-                    <div class="loading-spinner"></div>
-                </div>
+                <div class="card-value" id="runtime">Loading...</div>
             </div>
             
             <div class="card">
                 <i class="fas fa-server card-icon"></i>
                 <h3 class="card-title">Server RAM Usage</h3>
-                <div class="card-value" id="memory">
-                    <div class="loading-spinner"></div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Total Requests Counter -->
-        <div class="total-requests">
-            <div>
-                <div class="total-requests-label"><i class="fas fa-chart-line"></i> Total API Requests</div>
-                <div class="total-requests-value" id="totalRequests">0</div>
-            </div>
-            <i class="fas fa-rocket total-requests-icon"></i>
-        </div>
-        
-        <!-- Endpoint Status Section -->
-        <div class="dashboard-section">
-            <div class="section-header">
-                <h3 class="section-title">
-                    <i class="fas fa-heartbeat"></i>
-                    Endpoint Status
-                </h3>
-                <a href="/status" class="section-link">View All <i class="fas fa-arrow-right"></i></a>
-            </div>
-            <div class="endpoint-grid" id="endpointStatus">
-                <div class="loading-container">
-                    <div class="loading-spinner large"></div>
-                </div>
-            </div>
-        </div>
-        
-        <!-- Contact Section -->
-        <div class="dashboard-section">
-            <div class="section-header">
-                <h3 class="section-title">
-                    <i class="fas fa-address-book"></i>
-                    Contact & Support
-                </h3>
-            </div>
-            <div class="contact-links">
-                <a href="https://t.me/ghost" target="_blank" class="contact-link">
-                    <i class="fab fa-telegram"></i>
-                    Telegram
-                </a>
-                <a href="https://wa.me/254796307638" target="_blank" class="contact-link">
-                    <i class="fab fa-whatsapp"></i>
-                    WhatsApp
-                </a>
-                <a href="https://github.com/Brashokish" target="_blank" class="contact-link">
-                    <i class="fab fa-github"></i>
-                    GitHub
-                </a>
-                <a href="mailto:ghost@example.com" class="contact-link">
-                    <i class="fas fa-envelope"></i>
-                    Email
-                </a>
+                <div class="card-value" id="memory">Loading...</div>
             </div>
         </div>
         
         <div class="footer">
-            <p>&copy; 2026 Ghost | All Rights Reserved | Made with <i class="fas fa-heart" style="color: var(--primary);"></i> in Kenya</p>
+            <p>&copy; 2025 Ghost | All Rights Reserved</p>
         </div>
     </div>
     
-    <!-- Now Playing Indicator -->
-    <div class="now-playing" id="nowPlaying">
-        <div class="vinyl-icon"></div>
-        <div class="song-info">
-            <span class="song-name">Džanum</span>
-            <span class="song-artist">Teya Dora</span>
-        </div>
-    </div>
-    
-    <!-- Music Player with Volume Control -->
-    <div class="music-player">
-        <div class="volume-control" id="volumeControl">
-            <div class="volume-label">
-                <span><i class="fas fa-volume-down"></i></span>
-                <span id="volumePercent">30%</span>
-                <span><i class="fas fa-volume-up"></i></span>
-            </div>
-            <input type="range" class="volume-slider" id="volumeSlider" min="0" max="1" step="0.1" value="0.3">
-            <div style="text-align: center; margin-top: 10px;">
-                <small style="color: var(--primary);">Right-click for volume</small>
-            </div>
-        </div>
-        <button class="music-btn" id="musicBtn" onclick="toggleMusic()" oncontextmenu="showVolumeControl(event)">
-            <i class="fas fa-play" id="musicIcon"></i>
-            <span id="musicBtnText">Play Džanum</span>
-        </button>
-        <audio id="bgMusic" loop preload="auto">
-            <!-- Dropbox direct link for Teya Dora - Džanum -->
-            <source src="https://www.dropbox.com/scl/fi/9sldca14enwzxzccityua/Teya-Dora-D-anum-Lyrics-tiktok-version-_-_moje-more-my-nightmares__Wt4HPNm-W0c.mp3?rlkey=xwd4p7fdezi6163r0i0x7eelr&st=uey4l3ci&dl=1" type="audio/mpeg">
-        </audio>
-    </div>
-
     <script>
         // Initialize particles.js
         particlesJS("particles-js", {
@@ -1147,278 +796,77 @@
         sidebarClose.addEventListener('click', toggleSidebar);
         pageOverlay.addEventListener('click', toggleSidebar);
 
-        // Toast notification
-        function showToast(message, type = 'info') {
-            const toast = document.getElementById('toast');
-            toast.textContent = message;
-            toast.className = `toast show ${type}`;
-            
-            setTimeout(() => {
-                toast.classList.remove('show');
-            }, 3000);
-        }
-
         // Battery status
         function updateBatteryStatus() {
             if (navigator.getBattery) {
                 navigator.getBattery().then(function(battery) {
                     const level = (battery.level * 100).toFixed(0) + '%'; 
-                    const chargingStatus = battery.charging ? '⚡ Charging' : '🔋 Discharging'; 
-                    document.getElementById('batteryLevel').innerHTML = `${level} <small>${chargingStatus}</small>`;
+                    const chargingStatus = battery.charging ? 'Charging' : 'Discharging'; 
+                    document.getElementById('batteryLevel').textContent = `${level} (${chargingStatus})`;
                 });
             } else {
-                document.getElementById('batteryLevel').innerHTML = 'Not available';
+                document.getElementById('batteryLevel').textContent = 'Not available';
             }
         }
         updateBatteryStatus();
         setInterval(updateBatteryStatus, 1000);
 
-        // Real total requests counter
-        let totalRequests = 0;
-        
-        function fetchRealTotalRequests() {
-            const saved = localStorage.getItem('ghost_api_total_requests');
-            if (saved) {
-                totalRequests = parseInt(saved);
+
+function updateStats() {
+
+    fetch("../status")
+        .then(response => response.json())
+        .then(data => {
+            if (data) {
+                document.getElementById('runtime').innerText = data.runtime || 'N/A';
+                document.getElementById('memory').innerText = data.memory || 'N/A';
             }
-            
-            document.getElementById('totalRequests').textContent = totalRequests.toLocaleString();
-            
-            fetch('/api/stats/total-requests')
-                .then(response => response.json())
-                .then(data => {
-                    if (data && data.total) {
-                        totalRequests = data.total;
-                        localStorage.setItem('ghost_api_total_requests', totalRequests);
-                        document.getElementById('totalRequests').textContent = totalRequests.toLocaleString();
-                    }
-                })
-                .catch(error => {
-                    console.log('Using local counter - API endpoint not available');
-                });
-        }
-
-        function incrementTotalRequests(amount = 1) {
-            totalRequests += amount;
-            localStorage.setItem('ghost_api_total_requests', totalRequests);
-            document.getElementById('totalRequests').textContent = totalRequests.toLocaleString();
-        }
-
-        // Music Player - Džanum by Teya Dora from Dropbox
-        const audio = document.getElementById('bgMusic');
-        const musicBtn = document.getElementById('musicBtn');
-        const musicBtnText = document.getElementById('musicBtnText');
-        const musicIcon = document.getElementById('musicIcon');
-        const nowPlaying = document.getElementById('nowPlaying');
-        let isPlaying = false;
-
-        // Fix Dropbox link for direct playback
-        function fixDropboxLink(url) {
-            return url.replace('dl=0', 'dl=1');
-        }
-
-        // Update audio source with fixed link
-        const sources = audio.getElementsByTagName('source');
-        for (let source of sources) {
-            source.src = fixDropboxLink(source.src);
-        }
-        audio.load(); // Reload with new source
-
-        // Auto-play music
-        function autoPlayMusic() {
-            audio.volume = 0.3; // Set lower volume for auto-play
-            
-            audio.play()
-                .then(() => {
-                    isPlaying = true;
-                    updateMusicUI();
-                    showToast('🎵 Playing: Džanum by Teya Dora', 'success');
-                })
-                .catch(error => {
-                    console.log('Auto-play failed. Click play button.');
-                    showToast('Click play to start Džanum', 'info');
-                    document.querySelector('.music-btn').style.animation = 'pulse 1s infinite';
-                });
-        }
-
-        // Update music UI
-        function updateMusicUI() {
-            if (isPlaying) {
-                musicIcon.className = 'fas fa-pause';
-                musicBtnText.textContent = 'Pause Džanum';
-                musicBtn.classList.add('playing');
-                nowPlaying.classList.add('show');
-            } else {
-                musicIcon.className = 'fas fa-play';
-                musicBtnText.textContent = 'Play Džanum';
-                musicBtn.classList.remove('playing');
-                nowPlaying.classList.remove('show');
-            }
-        }
-
-        // Try to auto-play when page loads
-        document.addEventListener('DOMContentLoaded', () => {
-            setTimeout(autoPlayMusic, 1000);
+        })
+        .catch(error => {
+            console.error('Error fetching server status:', error);
         });
 
-        // Try on first click if auto-play failed
-        document.addEventListener('click', function firstInteraction() {
-            if (!isPlaying && audio.paused) {
-                autoPlayMusic();
+    fetchIPInfo();
+}
+
+function fetchIPInfo() {
+    fetch("https://ipinfo.io/json?token=741168f4790fb2")
+        .then(response => {
+            if (!response.ok) {
+                throw new Error('Network response was not ok');
             }
-            document.removeEventListener('click', firstInteraction);
-        }, { once: true });
-
-        // Volume control
-        const volumeControl = document.getElementById('volumeControl');
-        const volumeSlider = document.getElementById('volumeSlider');
-        const volumePercent = document.getElementById('volumePercent');
-
-        function showVolumeControl(e) {
-            e.preventDefault();
-            volumeControl.classList.toggle('show');
-        }
-
-        volumeSlider.addEventListener('input', (e) => {
-            const val = Math.round(e.target.value * 100);
-            volumePercent.textContent = val + '%';
-            audio.volume = e.target.value;
-        });
-
-        // Hide volume control when clicking outside
-        document.addEventListener('click', (e) => {
-            if (!e.target.closest('.music-player')) {
-                volumeControl.classList.remove('show');
-            }
-        });
-
-        // Toggle music play/pause
-        function toggleMusic() {
-            if (isPlaying) {
-                audio.pause();
-                showToast('⏸️ Music paused', 'info');
-            } else {
-                audio.play()
-                    .then(() => {
-                        showToast('▶️ Playing Džanum', 'success');
-                    })
-                    .catch(error => {
-                        showToast('Failed to play music', 'error');
-                    });
-            }
-            isPlaying = !isPlaying;
-            updateMusicUI();
-        }
-
-        // Update server stats
-        function updateStats() {
-            fetch("/status")
-                .then(response => response.json())
-                .then(data => {
-                    if (data) {
-                        document.getElementById('runtime').innerHTML = data.server?.runtime || data.runtime || 'N/A';
-                        document.getElementById('memory').innerHTML = data.server?.memory || data.memory || 'N/A';
-                        
-                        const badge = document.getElementById('apiStatusBadge');
-                        if (data.api?.status === 'active') {
-                            badge.innerHTML = '<i class="fas fa-check-circle"></i> API Online';
-                            badge.className = 'api-status-badge online';
-                            incrementTotalRequests(1);
-                        } else if (data.api?.status === 'degraded') {
-                            badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
-                            badge.className = 'api-status-badge degraded';
-                        } else if (data.api?.status === 'down') {
-                            badge.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
-                            badge.className = 'api-status-badge offline';
-                        }
-                        
-                        if (data.api?.endpoints) {
-                            updateEndpointStatus(data.api.endpoints);
-                            const onlineCount = Object.values(data.api.endpoints).filter(e => e.status === 'online').length;
-                            if (onlineCount > 0) {
-                                incrementTotalRequests(onlineCount);
-                            }
-                        }
-                    }
-                })
-                .catch(error => {
-                    console.error('Error fetching server status:', error);
-                    document.getElementById('runtime').innerHTML = 'Error';
-                    document.getElementById('memory').innerHTML = 'Error';
-                });
-
-            fetchIPInfo();
-        }
-
-        // Update endpoint status grid
-        function updateEndpointStatus(endpoints) {
-            const container = document.getElementById('endpointStatus');
-            container.innerHTML = '';
-            
-            const endpointList = Object.entries(endpoints).slice(0, 6);
-            
-            endpointList.forEach(([name, info]) => {
-                const statusClass = info.status === 'online' ? 'online' : 'offline';
-                const statusIcon = info.status === 'online' ? 'fa-check-circle' : 'fa-times-circle';
+            return response.json();
+        })
+        .then(data => {
+            if (data && data.ip) {
+                document.getElementById('ipaddress').innerText = data.ip;
                 
-                const item = document.createElement('div');
-                item.className = 'endpoint-item';
-                item.innerHTML = `
-                    <div class="endpoint-name">
-                        <i class="fas ${statusIcon}"></i>
-                        <span>${name}</span>
-                    </div>
-                    <div class="endpoint-status">
-                        <span class="status-badge ${statusClass}">${info.status}</span>
-                        <span class="endpoint-time">${info.responseTime || 'N/A'}</span>
-                    </div>
-                `;
-                container.appendChild(item);
-            });
-        }
+            } else {
+                document.getElementById('ipaddress').innerText = 'Detection Failed';
+            }
+        })
+        .catch(error => {
+            
+            fetchIPFallback();
+        });
+}
 
-        // Fetch IP information
-        function fetchIPInfo() {
-            fetch("https://ipinfo.io/json?token=741168f4790fb2")
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok');
-                    }
-                    return response.json();
-                })
-                .then(data => {
-                    if (data && data.ip) {
-                        const location = data.city ? `, ${data.city}` : '';
-                        document.getElementById('ipaddress').innerHTML = `${data.ip} <small>${data.country || ''}${location}</small>`;
-                    } else {
-                        document.getElementById('ipaddress').innerHTML = 'Detection Failed';
-                    }
-                })
-                .catch(error => {
-                    fetchIPFallback();
-                });
-        }
+function fetchIPFallback() {
+    fetch("https://api.ipify.org?format=json")
+        .then(response => response.json())
+        .then(data => {
+            if (data && data.ip) {
+                document.getElementById('ipaddress').innerText = data.ip;
+            }
+        })
+        .catch(() => {
+            document.getElementById('ipaddress').innerText = 'All detection methods failed';
+        });
+}
 
-        // Fallback IP detection
-        function fetchIPFallback() {
-            fetch("https://api.ipify.org?format=json")
-                .then(response => response.json())
-                .then(data => {
-                    if (data && data.ip) {
-                        document.getElementById('ipaddress').innerHTML = data.ip;
-                    }
-                })
-                .catch(() => {
-                    document.getElementById('ipaddress').innerHTML = 'All detection methods failed';
-                });
-        }
-
-        // Initialize and update
-        fetchRealTotalRequests();
-        updateStats();
-        
-        setInterval(updateStats, 5000);
-        setInterval(fetchRealTotalRequests, 30000);
+// Initialize and update every second
+updateStats();
+setInterval(updateStats, 1000);
     </script>
 </body>
 </html>
