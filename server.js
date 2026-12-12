@@ -88,6 +88,7 @@ app.use((err, req, res, next) => {
     });
 });
 
-app.listen(config.port, () => {
-    console.log(`✅ Server Live On: http://localhost:${config.port}`);
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, '0.0.0.0', () => {
+    console.log(`✅ Server Live On: http://localhost:${PORT}`);
 });
