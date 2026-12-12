@@ -1,114 +1,186 @@
 
-const axios = require('axios');
+'use strict';
 
-const API_URL = 'https://www.tikwm.com/api/';
+const TikTok = require('@tobyg74/tiktok-api-dl');
 
-async function tiktokDl(url) {
+const DEFAULT_VERSION = 'v1';
+const REQUEST_TIMEOUT = 45000;
+
+const ALLOWED_HOSTS = new Set([
+    'tiktok.com',
+    'www.tiktok.com',
+    'm.tiktok.com',
+    'vm.tiktok.com',
+    'vt.tiktok.com'
+]);
+
+const SUPPORTED_VERSIONS = new Set(['v1', 'v2', 'v3']);
+
+function validateTikTokUrl(input) {
+    if (!input || typeof input !== 'string') {
+        throw new Error('URL parameter is required');
+    }
+
+    let parsed;
+
     try {
-        if (!url || typeof url !== 'string') {
-            throw new Error('URL parameter is required');
+        parsed = new URL(input.trim());
+    } catch {
+        throw new Error('Invalid TikTok URL');
+    }
+
+    if (
+        parsed.protocol !== 'https:' ||
+        !ALLOWED_HOSTS.has(parsed.hostname.toLowerCase()) ||
+        parsed.username ||
+        parsed.password ||
+        parsed.port
+    ) {
+        throw new Error('Only valid HTTPS TikTok URLs are supported');
+    }
+
+    return parsed.toString();
+}
+
+function firstUrl(...values) {
+    for (const value of values) {
+        if (typeof value === 'string' && /^https?:\/\//i.test(value)) {
+            return value;
         }
 
-        url = url.trim();
+        if (Array.isArray(value)) {
+            const found = value.find(
+                item => typeof item === 'string' &&
+                /^https?:\/\//i.test(item)
+            );
 
-        let parsedUrl;
+            if (found) return found;
+        }
+    }
+
+    return null;
+}
+
+function getUsername(author) {
+    if (author?.unique_id) return author.unique_id;
+    if (author?.uniqueId) return author.uniqueId;
+
+    if (author?.url) {
+        const match = author.url.match(/@([^/?]+)/);
+        if (match) return match[1];
+    }
+
+    return 'Unknown';
+}
+
+function normalizeResult(response) {
+    if (
+        !response ||
+        response.status !== 'success' ||
+        !response.result
+    ) {
+        throw new Error(
+            response?.message || 'TikTok extraction returned no results'
+        );
+    }
+
+    const data = response.result;
+
+    const videoUrl = firstUrl(
+        data.videoHD,
+        data.video?.playAddr,
+        data.video?.downloadAddr,
+        data.video?.play_addr,
+        data.video?.download_addr,
+        data.direct,
+        data.videoSD
+    );
+
+    if (!videoUrl) {
+        throw new Error('No downloadable TikTok video found');
+    }
+
+    const author = data.author || {};
+
+    const audioUrl = firstUrl(
+        data.music?.playUrl,
+        data.music?.playUrl?.[0],
+        data.music
+    );
+
+    const thumbnail = firstUrl(
+        data.video?.cover,
+        data.video?.originCover,
+        data.video?.dynamicCover,
+        data.cover,
+        data.images
+    );
+
+    const username = getUsername(author);
+
+    return {
+        success: true,
+        video_url: videoUrl,
+        download_url: videoUrl,
+        audio_url: audioUrl,
+        thumbnail,
+        title: data.desc || data.title || 'TikTok Video',
+        username,
+        author: author.nickname || author.unique_id || username,
+        duration: Number(data.video?.duration || data.duration || 0),
+        video_id: data.id || data.video_id || null,
+        video_urls: {
+            hd: firstUrl(data.videoHD) ||
+                firstUrl(data.video?.playAddr) ||
+                null,
+            sd: firstUrl(data.videoSD) || null,
+            watermark: firstUrl(data.videoWatermark) || null
+        }
+    };
+}
+
+async function tiktokDl(input) {
+    try {
+        const url = validateTikTokUrl(input);
+
+        const version = process.env.TIKTOK_API_DL_VERSION || DEFAULT_VERSION;
+
+        if (!SUPPORTED_VERSIONS.has(version)) {
+            throw new Error(
+                'Invalid TIKTOK_API_DL_VERSION. Use v1, v2 or v3.'
+            );
+        }
+
+        console.log(`[TikTok] Extraction started (${version})`);
+
+        let timeout;
 
         try {
-            parsedUrl = new URL(url);
-        } catch {
-            throw new Error('Invalid TikTok URL');
-        }
-
-        const allowedHosts = [
-            'tiktok.com',
-            'www.tiktok.com',
-            'm.tiktok.com',
-            'vm.tiktok.com',
-            'vt.tiktok.com'
-        ];
-
-        if (!allowedHosts.includes(parsedUrl.hostname.toLowerCase())) {
-            throw new Error('Only TikTok URLs are supported');
-        }
-
-        const params = new URLSearchParams({
-            url,
-            hd: '1'
-        });
-
-        const response = await axios.post(
-            API_URL,
-            params.toString(),
-            {
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'Accept': 'application/json',
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                    'Referer': 'https://www.tikwm.com/'
-                },
-                timeout: 30000,
-                validateStatus: () => true
-            }
-        );
-
-        // Capture provider errors without hiding the response
-        if (response.status < 200 || response.status >= 300) {
-            console.error('[TikTok] TikWM HTTP error:', {
-                status: response.status,
-                body: response.data || null
+            const extraction = TikTok.Downloader(url, {
+                version
             });
 
-            throw new Error(
-                response.data?.msg ||
-                response.data?.message ||
-                `TikWM HTTP ${response.status}`
-            );
+            const response = await Promise.race([
+                extraction,
+                new Promise((_, reject) => {
+                    timeout = setTimeout(() => {
+                        reject(new Error('TikTok extraction timed out'));
+                    }, REQUEST_TIMEOUT);
+                })
+            ]);
+
+            const result = normalizeResult(response);
+
+            console.log('[TikTok] Extraction successful');
+
+            return result;
+
+        } finally {
+            if (timeout) clearTimeout(timeout);
         }
-
-        const result = response.data;
-
-        if (!result || result.code !== 0 || !result.data) {
-            console.error('[TikTok] Invalid provider response:', result);
-
-            throw new Error(
-                result?.msg ||
-                result?.message ||
-                'TikWM returned an invalid response'
-            );
-        }
-
-        const data = result.data;
-
-        const videoUrl = data.hdplay || data.play;
-
-        if (!videoUrl) {
-            throw new Error('No downloadable video found');
-        }
-
-        return {
-            success: true,
-            video_url: videoUrl,
-            download_url: videoUrl,
-            audio_url: data.music || null,
-            thumbnail: data.cover || data.origin_cover || null,
-            title: data.title || 'TikTok Video',
-            username: data.author?.unique_id || 'Unknown',
-            author: data.author?.nickname || data.author?.unique_id || 'Unknown',
-            duration: data.duration || 0,
-            video_id: data.id || data.video_id || null,
-            video_urls: {
-                hd: data.hdplay || null,
-                sd: data.play || null,
-                watermark: data.wmplay || null
-            }
-        };
 
     } catch (error) {
-        console.error('[TikTok] Extraction failed:', {
-            status: error.response?.status || null,
-            response: error.response?.data || null,
-            message: error.message
-        });
+        console.error('[TikTok] Extraction failed:', error.message);
 
         return {
             success: false,
