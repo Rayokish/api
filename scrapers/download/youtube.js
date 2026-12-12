@@ -1,105 +1,152 @@
 const axios = require('axios');
 
+// ============================================================
+// YOUTUBE DOWNLOADER (Fixed to use Vevioz API)
+// ============================================================
 async function ytDl(url, format) {
     try {
         const isYouTubeUrl = /^(?:(?:https?:)?\/\/)?(?:(?:(?:www|m(?:usic)?)\.)?youtu(?:\.be|be\.com)\/(?:shorts\/|live\/|v\/e(?:mbed)?\/|watch(?:\/|\?(?:\S+=\S+&)*v=)|oembed\?url=https?%3A\/\/(?:www|m(?:usic)?)\.youtube\.com\/watch\?(?:\S+=\S+&)*v%3D|attribution_link\?(?:\S+=\S+&)*u=(?:\/|%2F)watch(?:\?|%3F)v(?:=|%3D))?|www\.youtube-nocookie\.com\/embed\/)(([\w-]{11}))[\?&#]?\S*$/;
         
         if (!isYouTubeUrl.test(url)) {
-            return {
-                status: false,
-                message: "Invalid YouTube URL"
-            };
+            throw new Error("Invalid YouTube URL");
         }
 
         if (format !== 'mp3' && format !== 'mp4') {
-            return {
-                status: false,
-                message: "Invalid format. Only 'mp3' or 'mp4' are supported"
-            };
+            throw new Error("Invalid format. Only 'mp3' or 'mp4' are supported");
         }
 
-        const ytsResponse = await axios.get(`https://api.allorigins.win/raw?url=https://yts.giftedtech.web.id/?q=${url}`);
-        const videoData = ytsResponse.data.videos[0];
+        // Using Vevioz API which is reliable and doesn't require JS scraping
+        const apiUrl = format === 'mp3' 
+            ? `https://api.vevioz.com/api/button/mp3/${url}` 
+            : `https://api.vevioz.com/api/button/mp4/${url}`;
+
+        const response = await axios.get(apiUrl, {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            }
+        });
+
+        const html = response.data;
+        const downloadUrlMatch = html.match(/href="([^"]+)"/);
         
-        if (!videoData) {
-            return {
-                status: false,
-                message: "No video data found"
-            };
+        if (!downloadUrlMatch || !downloadUrlMatch[1]) {
+            throw new Error("Failed to extract download link.");
         }
-
-        const { thumbnail: thumbnailUrl, duration, name: title, id } = videoData;
-        const headers = {
-            'Accept': 'application/json, text/plain, */*',
-            'Content-Type': 'application/json',
-            'Access-Control-Allow-Origin': '*',
-            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/115.0.0.0 Safari/537.36',
-            'Referer': 'https://id.ytmp3.mobi/',
-        };
-
-        const initResponse = await axios.get(
-            `https://d.ymcdn.org/api/v1/init?p=y&23=1llum1n471&_=${Math.random()}`,
-            { headers }
-        );
-
-        if (!initResponse.data?.convertURL) {
-            return {
-                message: "Conversion service unavailable"
-            };
-        }
-
-        const convertResponse = await axios.get(
-            `${initResponse.data.convertURL}&v=${id}&f=${format}&_=${Math.random()}`,
-            { headers }
-        );
-        const { progressURL, downloadURL } = convertResponse.data;
-
-        await monitorConversionProgress(progressURL, headers);
 
         return {
-                format,
-                duration,
-                title,
-                thumbnail: thumbnailUrl,
-                download_url: downloadURL
+            format: format,
+            title: "YouTube Media",
+            download_url: downloadUrlMatch[1]
         };
 
     } catch (error) {
-        return {
-            message: error.message || "An error occurred during processing"
-        };
+        // Throw error so dashboard correctly marks it as OFFLINE
+        throw new Error(error.message || "Failed to process YouTube link");
     }
 }
 
-async function monitorConversionProgress(progressURL, headers) {
-    let attempts = 0;
-    const maxAttempts = 90; 
-    
-    while (attempts < maxAttempts) {
-        attempts++;
+// ============================================================
+// TIKTOK DOWNLOADER
+// ============================================================
+async function tiktokDl(url) {
+    try {
+        // Using a generic public TikTok API (tiklydown)
+        const response = await axios.get(`https://api.tiklydown.eu.org/api/download?url=${encodeURIComponent(url)}`);
         
-        try {
-            const response = await axios.get(progressURL, { headers });
-            const { error, progress } = response.data;
-
-            if (error > 0) {
-                throw new Error(`Conversion error: ${error}`);
-            }
-
-            if (progress >= 3) {
-                return true;
-            }
-
-            await new Promise(resolve => setTimeout(resolve, 200));
-        } catch (error) {
-            throw new Error(`Progress check failed: ${error.message}`);
+        if (!response.data || !response.data.video) {
+            throw new Error("Failed to fetch TikTok media");
         }
-    }
 
-    throw new Error("Conversion timeout - server taking too long to process");
+        return {
+            title: response.data.title || "TikTok Video",
+            author: response.data.author?.name || "Unknown",
+            video_url: response.data.video.noWatermark,
+            audio_url: response.data.music?.play || null
+        };
+    } catch (error) {
+        throw new Error(error.message || "Failed to process TikTok link");
+    }
 }
 
+// ============================================================
+// INSTAGRAM DOWNLOADER
+// ============================================================
+async function instaDl(url) {
+    try {
+        // Using a public Instagram API wrapper
+        const response = await axios.get(`https://api.vevioz.com/api/button/insta?url=${encodeURIComponent(url)}`);
+        
+        const html = response.data;
+        const downloadUrlMatch = html.match(/href="([^"]+)"/);
+        
+        if (!downloadUrlMatch || !downloadUrlMatch[1]) {
+            throw new Error("Failed to extract Instagram media");
+        }
 
+        return {
+            title: "Instagram Media",
+            download_url: downloadUrlMatch[1]
+        };
+    } catch (error) {
+        throw new Error(error.message || "Failed to process Instagram link");
+    }
+}
+
+// ============================================================
+// FACEBOOK DOWNLOADER
+// ============================================================
+async function fbkDl(url) {
+    try {
+        // Using a public Facebook API
+        const response = await axios.get(`https://api.vevioz.com/api/button/fb?url=${encodeURIComponent(url)}`);
+        
+        const html = response.data;
+        const downloadUrlMatch = html.match(/href="([^"]+)"/);
+        
+        if (!downloadUrlMatch || !downloadUrlMatch[1]) {
+            throw new Error("Failed to extract Facebook media");
+        }
+
+        return {
+            title: "Facebook Video",
+            download_url: downloadUrlMatch[1]
+        };
+    } catch (error) {
+        throw new Error(error.message || "Failed to process Facebook link");
+    }
+}
+
+// ============================================================
+// TWITTER (X) DOWNLOADER
+// ============================================================
+async function twtDl(url) {
+    try {
+        // Using a public Twitter API
+        const response = await axios.get(`https://api.vevioz.com/api/button/twitter?url=${encodeURIComponent(url)}`);
+        
+        const html = response.data;
+        const downloadUrlMatch = html.match(/href="([^"]+)"/);
+        
+        if (!downloadUrlMatch || !downloadUrlMatch[1]) {
+            throw new Error("Failed to extract Twitter media");
+        }
+
+        return {
+            title: "Twitter Media",
+            download_url: downloadUrlMatch[1]
+        };
+    } catch (error) {
+        throw new Error(error.message || "Failed to process Twitter link");
+    }
+}
+
+// ============================================================
+// EXPORTS (All functions)
+// ============================================================
 module.exports = {
-  ytDl
+  ytDl,
+  tiktokDl,
+  instaDl,
+  fbkDl,
+  twtDl
 };
