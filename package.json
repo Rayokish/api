@@ -9,7 +9,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
-    "start": "pm2 start server.js --deep-monitoring --attach --name kishapi",
+    "start": "pm2-runtime server.js --name kishapi",
     "dev": "nodemon server.js",
     "stop": "pm2 kill",
     "restart": "git pull && npm stop && npm start"
