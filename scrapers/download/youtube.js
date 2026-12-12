@@ -1,96 +1,44 @@
-
 const axios = require('axios');
 
-const VEVIOZ_BASE = 'https://api.vevioz.com';
-
-function extractVideoId(input) {
-    if (typeof input !== 'string' || !input.trim()) {
-        throw new Error('YouTube URL is required');
-    }
-
-    let parsed;
-
+async function ytDl(url, format) {
     try {
-        parsed = new URL(
-            input.startsWith('http') ? input : `https://${input}`
-        );
-    } catch {
-        throw new Error('Invalid YouTube URL');
-    }
-
-    const host = parsed.hostname.toLowerCase();
-    let videoId = null;
-
-    if (host === 'youtu.be') {
-        videoId = parsed.pathname.split('/').filter(Boolean)[0];
-    } else if (
-        host === 'youtube.com' ||
-        host === 'www.youtube.com' ||
-        host === 'm.youtube.com' ||
-        host === 'music.youtube.com' ||
-        host === 'youtube-nocookie.com' ||
-        host === 'www.youtube-nocookie.com'
-    ) {
-        videoId =
-            parsed.searchParams.get('v') ||
-            parsed.pathname.match(
-                /^\/(?:shorts|live|embed|v)\/([a-zA-Z0-9_-]{11})/
-            )?.[1];
-    }
-
-    if (!videoId || !/^[a-zA-Z0-9_-]{11}$/.test(videoId)) {
-        throw new Error('Invalid YouTube URL');
-    }
-
-    return videoId;
-}
-
-async function ytDl(url, format = 'mp3') {
-    try {
-        format = String(format).toLowerCase();
-
-        if (!['mp3', 'mp4'].includes(format)) {
-            throw new Error(
-                "Invalid format. Only 'mp3' or 'mp4' are supported"
-            );
+        const isYouTubeUrl = /^(?:(?:https?:)?\/\/)?(?:(?:(?:www|m(?:usic)?)\.)?youtu(?:\.be|be\.com)\/(?:shorts\/|live\/|v\/e(?:mbed)?\/|watch(?:\/|\?(?:\S+=\S+&)*v=)|oembed\?url=https?%3A\/\/(?:www|m(?:usic)?)\.youtube\.com\/watch\?(?:\S+=\S+&)*v%3D|attribution_link\?(?:\S+=\S+&)*u=(?:\/|%2F)watch(?:\?|%3F)v(?:=|%3D))?|www\.youtube-nocookie\.com\/embed\/)(([\w-]{11}))[\?&#]?\S*$/;
+        
+        if (!isYouTubeUrl.test(url)) {
+            throw new Error("Invalid YouTube URL");
         }
 
-        const videoId = extractVideoId(url);
+        if (format !== 'mp3' && format !== 'mp4') {
+            throw new Error("Invalid format. Only 'mp3' or 'mp4' are supported");
+        }
 
-        const downloadPage = new URL(
-            `/${videoId}`,
-            VEVIOZ_BASE
-        );
+        // ✅ Using Vevioz API (Pure Node.js)
+        const apiUrl = format === 'mp3' 
+            ? `https://api.vevioz.com/api/button/mp3/${url}` 
+            : `https://api.vevioz.com/api/button/mp4/${url}`;
 
-        downloadPage.searchParams.set('mode', 'single');
-        downloadPage.searchParams.set('format', format);
-
-        // Confirm Vevioz service is reachable.
-        await axios.get(`${VEVIOZ_BASE}/api/v1/status`, {
-            timeout: 15000,
+        const response = await axios.get(apiUrl, {
             headers: {
-                'User-Agent': 'Kish-API/2.0',
-                'Accept': 'application/json'
-            }
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+            },
+            timeout: 15000
         });
 
+        const html = response.data;
+        const downloadUrlMatch = html.match(/href="([^"]+)"/);
+        
+        if (!downloadUrlMatch || !downloadUrlMatch[1]) {
+            throw new Error("Failed to extract YouTube download link.");
+        }
+
         return {
-            success: true,
-            format,
-            video_id: videoId,
-            title: 'YouTube Video',
-            download_url: downloadPage.toString(),
-            download_type: 'vevioz_page'
+            format: format,
+            title: "YouTube Media",
+            download_url: downloadUrlMatch[1]
         };
 
     } catch (error) {
-        return {
-            success: false,
-            message:
-                error.response?.data?.message ||
-                error.message ||
-                'Failed to process YouTube URL'
-        };
+        throw new Error(error.message || "Failed to process YouTube link");
     }
 }
 
