@@ -9,6 +9,7 @@
     "node": ">=22.19.0"
   },
   "scripts": {
+    "build": "mkdir -p bin && curl -fL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o bin/yt-dlp && chmod +x bin/yt-dlp",
     "start": "pm2 start server.js --deep-monitoring --attach --name kishapi",
     "dev": "nodemon server.js",
     "stop": "pm2 kill",
