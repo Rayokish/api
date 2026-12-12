@@ -40,6 +40,7 @@ function runYtDlp(url) {
             "--socket-timeout", "20",
             "--retries", "2",
             "--extractor-retries", "2",
+            "-f", "best",
             url
         ];
 
@@ -69,7 +70,7 @@ function runYtDlp(url) {
         child.stdout.on("data", chunk => {
             stdout += chunk.toString();
 
-            if (stdout.length > 5 * 1024 * 1024) {
+            if (stdout.length > 10 * 1024 * 1024) {
                 child.kill("SIGKILL");
                 finish(new Error("yt-dlp response exceeded size limit"));
             }
@@ -77,6 +78,7 @@ function runYtDlp(url) {
 
         child.stderr.on("data", chunk => {
             stderr += chunk.toString();
+
             if (stderr.length > 20000) {
                 stderr = stderr.slice(-20000);
             }
@@ -88,56 +90,48 @@ function runYtDlp(url) {
 
         child.on("close", code => {
             if (code !== 0) {
-                const detail = stderr.trim() || `Process exited with code ${code}`;
-                return finish(new Error(`Facebook extraction failed: ${detail}`));
+                const detail = stderr.trim() ||
+                    `Process exited with code ${code}`;
+
+                return finish(
+                    new Error(`Facebook extraction failed: ${detail}`)
+                );
             }
 
             try {
-                const info = JSON.parse(stdout.trim());
-
-                if (!info || !info.formats) {
-                    throw new Error("No video metadata returned");
-                }
-
-                finish(null, info);
-            } catch (error) {
-                finish(new Error(`Invalid yt-dlp response: ${error.message}`));
+                finish(null, JSON.parse(stdout.trim()));
+            } catch {
+                finish(new Error("Invalid yt-dlp JSON response"));
             }
         });
     });
 }
 
-function getVideoLinks(info) {
-    const formats = (info.formats || [])
-        .filter(format =>
+function getVideoFormats(info) {
+    const formats = [
+        ...(info.formats || []),
+        ...(info.requested_formats || []),
+        ...(info.requested_downloads || [])
+    ];
+
+    const unique = new Map();
+
+    for (const format of formats) {
+        if (
             format.url &&
             format.vcodec &&
             format.vcodec !== "none"
+        ) {
+            unique.set(format.url, format);
+        }
+    }
+
+    return [...unique.values()].sort((a, b) => {
+        return (
+            (b.height || 0) - (a.height || 0) ||
+            (b.tbr || 0) - (a.tbr || 0)
         );
-
-    const progressive = formats.filter(format =>
-        format.acodec && format.acodec !== "none"
-    );
-
-    const hd = progressive
-        .filter(format => (format.height || 0) >= 720)
-        .sort((a, b) => (b.height || 0) - (a.height || 0))[0];
-
-    const sd = progressive
-        .filter(format => (format.height || 0) < 720)
-        .sort((a, b) => (b.height || 0) - (a.height || 0))[0];
-
-    // Prefer a progressive format because it contains both audio and video.
-    // Fall back to yt-dlp's selected combined format if available.
-    const fallback = info.url
-        ? info
-        : null;
-
-    return {
-        hd: hd?.url || null,
-        sd: sd?.url || null,
-        fallback: fallback?.url || null
-    };
+    });
 }
 
 async function fbkDl(facebookUrl) {
@@ -150,16 +144,44 @@ async function fbkDl(facebookUrl) {
     console.log("[Facebook] Extraction started");
 
     const info = await runYtDlp(videoUrl);
-    const links = getVideoLinks(info);
 
-    const downloadUrl =
-        links.hd ||
-        links.sd ||
-        links.fallback;
+    const formats = getVideoFormats(info);
+
+    // Prefer a format containing both video and audio.
+    const combined = formats.filter(format =>
+        format.acodec &&
+        format.acodec !== "none"
+    );
+
+    const hdFormat =
+        combined.find(format => (format.height || 0) >= 720) ||
+        formats.find(format => (format.height || 0) >= 720);
+
+    const sdFormat =
+        combined.find(format => (format.height || 0) < 720) ||
+        formats.find(format => (format.height || 0) < 720);
+
+    // Prefer yt-dlp's selected format, then the best available direct URL.
+    const selected =
+        info.requested_downloads?.find(item => item.url) ||
+        (info.url ? info : null) ||
+        combined[0] ||
+        formats[0];
+
+    const downloadUrl = selected?.url || null;
 
     if (!downloadUrl) {
+        const available = (info.formats || [])
+            .map(format =>
+                `${format.format_id || "?"}:${format.vcodec || "?"}/${format.acodec || "?"}`
+            )
+            .slice(0, 10)
+            .join(", ");
+
+        console.error("[Facebook] No usable URL. Formats:", available);
+
         throw new Error(
-            "No downloadable video format found. The video may be private, restricted, or require authentication."
+            "Facebook returned no usable direct video URL. Check whether the video is public or requires authentication."
         );
     }
 
@@ -167,8 +189,8 @@ async function fbkDl(facebookUrl) {
 
     return {
         title: info.title || "Facebook Video",
-        hd: links.hd,
-        sd: links.sd,
+        hd: hdFormat?.url || null,
+        sd: sdFormat?.url || null,
         download_url: downloadUrl
     };
 }
