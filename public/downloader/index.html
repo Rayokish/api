@@ -2,33 +2,26 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>GHOST API | DOWNLOADER DOCS</title>
+    <title>KISH API | DOWNLOADER DOCS</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="description" content="Ghost Api Downloader Endpoints">
+    <meta name="description" content="Kish API Downloader Endpoints">
     <link href="https://telegra.ph/file/a2404cf4912a775f17164.jpg" rel="icon">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
     <style>
         :root {
-            --primary: #00f7ff;
-            --secondary: #0066ff;
-            --accent: #7b00ff;
+            --primary: #00ff88;
+            --secondary: #00cc66;
+            --accent: #00ffcc;
             --dark: #0a0a1a;
             --light: #ffffff;
-            --highlight: #ff00ff;
+            --highlight: #00ffaa;
             --sidebar-width: 280px;
         }
-        
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-        
-        html {
-            overflow-x: hidden;
-        }
-        
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { overflow-x: hidden; }
+
         body {
             font-family: 'Segoe UI', system-ui, sans-serif;
             background-color: var(--dark);
@@ -40,7 +33,7 @@
             position: relative;
             overflow-x: hidden;
         }
-        
+
         #particles-js {
             position: fixed;
             top: 0;
@@ -48,56 +41,47 @@
             width: 100%;
             height: 100%;
             z-index: -1;
-            background: radial-gradient(circle at center, rgba(0, 20, 40, 0.9) 0%, var(--dark) 100%);
+            background: radial-gradient(circle at center, rgba(0, 30, 20, 0.9) 0%, var(--dark) 100%);
         }
-        
-        /* Sidebar Styles */
+
+        /* Sidebar */
         .sidebar {
             width: var(--sidebar-width);
             background: rgba(10, 10, 30, 0.95);
             backdrop-filter: blur(10px);
-            border-right: 1px solid rgba(0, 247, 255, 0.2);
+            border-right: 1px solid rgba(0, 255, 136, 0.2);
             height: 100vh;
             position: fixed;
             z-index: 1000;
             overflow-y: auto;
+            padding-bottom: 80px;
+            scrollbar-width: none;
             transform: translateX(-100%);
             transition: transform 0.3s ease, backdrop-filter 0.3s ease;
+            overscroll-behavior: contain;
         }
-        
-        .sidebar.active {
-            transform: translateX(0);
-        }
-        
-.sidebar-close {
-    position: absolute;
-    top: 15px;
-    right: 15px;
-    color: var(--light);
-    font-size: 1.5rem;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    z-index: 1001;
-    display: block !important; /* Force show on all screens */
-}
+        .sidebar::-webkit-scrollbar { width: 0; }
+        .sidebar.active { transform: translateX(0); }
 
-/* Remove the media query that shows/hides the close button */
-@media (min-width: 992px) {
-    /* No rules needed for .sidebar-close here */
-}
-        
-        .sidebar-close:hover {
-            color: var(--primary);
-            transform: rotate(90deg);
+        .sidebar-close {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            color: var(--light);
+            font-size: 1.5rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            z-index: 1001;
+            display: block !important;
         }
-        
+        .sidebar-close:hover { color: var(--primary); transform: rotate(90deg); }
+
         .profile {
             padding: 30px 20px 20px;
             display: flex;
             align-items: center;
-            border-bottom: 1px solid rgba(0, 247, 255, 0.2);
+            border-bottom: 1px solid rgba(0, 255, 136, 0.2);
         }
-        
         .profile-img {
             width: 50px;
             height: 50px;
@@ -106,74 +90,83 @@
             object-fit: cover;
             margin-right: 15px;
             transition: all 0.3s ease;
+            aspect-ratio: 1;
         }
-        
-        .profile-img:hover {
-            transform: scale(1.05);
-            box-shadow: 0 0 20px rgba(0, 247, 255, 0.5);
-        }
-        
-        .profile-info h5 {
-            margin: 0;
-            color: var(--light);
-            font-size: 1rem;
-        }
-        
-        .profile-info p {
-            margin: 0;
-            color: rgba(255, 255, 255, 0.6);
-            font-size: 0.8rem;
-        }
-        
-        .nav-menu {
-            padding: 20px 0;
-        }
-        
+        .profile-img:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+        .profile-info h5 { margin: 0; color: var(--light); font-size: 1rem; }
+        .profile-info p { margin: 0; color: rgba(255,255,255,0.6); font-size: 0.8rem; }
+
+        .nav-menu { padding: 20px 0; }
+
         .nav-item {
             display: flex;
             align-items: center;
             padding: 12px 20px;
-            color: rgba(255, 255, 255, 0.8);
+            color: rgba(255,255,255,0.8);
             text-decoration: none;
             transition: all 0.3s ease;
             position: relative;
             overflow: hidden;
         }
-        
-        .nav-item:hover {
-            color: var(--light);
-            background: rgba(0, 247, 255, 0.1);
-        }
-        
-        .nav-item.active {
-            color: var(--primary);
-            background: rgba(0, 247, 255, 0.2);
-        }
-        
+        .nav-item:hover { color: var(--light); background: rgba(0, 255, 136, 0.1); }
+        .nav-item.active { color: var(--primary); background: rgba(0, 255, 136, 0.2); }
         .nav-item i {
             font-size: 1.2rem;
             margin-right: 10px;
             width: 24px;
             text-align: center;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
-        
         .nav-item::before {
             content: "";
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 3px;
-            height: 100%;
+            top: 0; left: 0;
+            width: 3px; height: 100%;
             background: var(--primary);
             transform: scaleY(0);
             transition: transform 0.3s ease;
         }
-        
-        .nav-item:hover::before {
-            transform: scaleY(1);
+        .nav-item:hover::before { transform: scaleY(1); }
+
+        .nav-submenu {
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            transition: all 0.3s ease;
         }
-        
-        /* Main Content */
+        .nav-submenu.open { display: flex; }
+        .nav-submenu a {
+            color: rgba(255,255,255,0.5);
+            text-decoration: none;
+            font-size: 0.8rem;
+            padding: 6px 15px 6px 45px;
+            transition: color 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .nav-submenu a:hover { color: var(--primary); }
+        .nav-submenu a i {
+            font-size: 0.65rem;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .nav-dropdown-toggle { cursor: pointer; user-select: none; display: flex; align-items: center; }
+        .nav-dropdown-toggle .fa-chevron-down {
+            margin-left: auto;
+            font-size: 0.7rem;
+            transition: transform 0.3s ease;
+            margin-right: 5px;
+            color: rgba(255,255,255,0.4);
+        }
+        .nav-dropdown-toggle.open .fa-chevron-down { transform: rotate(180deg); }
+
+        /* Main */
         .main-content {
             margin-left: 0;
             flex: 1;
@@ -181,104 +174,103 @@
             transition: all 0.3s ease;
             width: 100%;
         }
-        
+
         .page-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.7);
+            inset: 0;
+            background: rgba(0,0,0,0.7);
             backdrop-filter: blur(5px);
             z-index: 999;
             opacity: 0;
             visibility: hidden;
             transition: all 0.3s ease;
         }
-        
-        .page-overlay.active {
-            opacity: 1;
-            visibility: visible;
-        }
-        
-        /* Top Navigation */
+        .page-overlay.active { opacity: 1; visibility: visible; }
+
         .top-nav {
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
+            top: 0; left: 0; right: 0;
             display: flex;
             justify-content: space-between;
             align-items: center;
             padding: 15px 20px;
             background: rgba(10, 10, 30, 0.95);
             backdrop-filter: blur(10px);
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+            border-radius: 0 0 25px 25px;
             z-index: 900;
         }
-        
-        .menu-toggle {
-            font-size: 1.5rem;
-            color: var(--light);
-            cursor: pointer;
+        .menu-toggle { font-size: 1.5rem; color: var(--primary); cursor: pointer; transition: all 0.3s ease; }
+        .menu-toggle:hover { color: var(--primary); }
+
+        .nav-left { display: flex; align-items: center; gap: 10px; }
+        .nav-logo {
+            width: 25px; height: 25px;
+            border-radius: 50%;
+            border: 2px solid var(--primary);
+            object-fit: cover;
+            aspect-ratio: 1;
             transition: all 0.3s ease;
         }
-        
-        .menu-toggle:hover {
-            color: var(--primary);
+        .nav-logo:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0,255,136,0.5); }
+
+        .page-title { font-size: 1.2rem; color: var(--light); margin: 0; display: flex; align-items: center; }
+
+        .nav-right { display: flex; align-items: center; }
+        .profile-dropdown { position: relative; }
+        .profile-toggle {
+            background: none; border: none;
+            color: var(--primary); font-size: 1.6rem;
+            cursor: pointer; padding: 5px;
+            transition: all 0.3s ease;
         }
-        
-        .page-title {
-            font-size: 1.2rem;
-            color: var(--light);
-            margin: 0;
-            display: flex;
-            align-items: center;
+        .profile-menu {
+            position: absolute;
+            top: 100%; right: 0;
+            background: rgba(20,20,40,0.95);
+            border: 1px solid rgba(0,255,136,0.2);
+            border-radius: 10px;
+            min-width: 160px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            opacity: 0; visibility: hidden;
+            transform: translateY(5px);
+            transition: all 0.3s ease;
+            z-index: 1001;
+            overflow: hidden;
         }
-        
-        .page-title img {
-            width: 30px;
-            height: 30px;
-            border-radius: 50%;
-            margin-right: 10px;
+        .profile-menu.active { opacity: 1; visibility: visible; transform: translateY(0); }
+        .profile-menu-item {
+            display: flex; align-items: center; gap: 10px;
+            padding: 12px 16px;
+            color: rgba(255,255,255,0.8);
+            text-decoration: none;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
         }
-        
-        /* Dashboard Content */
+        .profile-menu-item:hover { background: rgba(0,255,136,0.1); color: var(--primary); }
+        .profile-menu-item i { width: 16px; text-align: center; }
+
+        /* Dashboard */
         .dashboard-section {
-            background: rgba(20, 20, 40, 0.6);
+            background: rgba(20,20,40,0.6);
             border-radius: 15px;
             padding: 20px;
             margin: 20px;
-            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
         }
-        
         .section-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
             padding-bottom: 10px;
-            border-bottom: 1px solid rgba(0, 247, 255, 0.2);
+            border-bottom: 1px solid rgba(0,255,136,0.2);
         }
-        
-        .section-title {
-            font-size: 1.2rem;
-            color: var(--primary);
-            margin: 0;
-            display: flex;
-            align-items: center;
-        }
-        
-        .section-title i {
-            margin-right: 10px;
-        }
-        
-        /* Table Styles */
-        .table-container {
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-        
+        .section-title { font-size: 1.2rem; color: var(--primary); margin: 0; display: flex; align-items: center; }
+        .section-title i { margin-right: 10px; }
+
+        /* Table */
+        .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .table {
             width: 100%;
             border-collapse: separate;
@@ -286,37 +278,24 @@
             color: var(--light);
             min-width: 600px;
         }
-        
         .table thead th {
-            background: rgba(0, 247, 255, 0.1);
+            background: rgba(0,255,136,0.1);
             color: var(--primary);
             font-weight: 600;
             padding: 15px;
             text-align: left;
-            border-bottom: 2px solid rgba(0, 247, 255, 0.3);
+            border-bottom: 2px solid rgba(0,255,136,0.3);
         }
-        
-        .table tbody tr {
-            transition: all 0.3s ease;
-        }
-        
-        .table tbody tr:hover {
-            background: rgba(0, 247, 255, 0.1);
-        }
-        
+        .table tbody tr { transition: all 0.3s ease; }
+        .table tbody tr:hover { background: rgba(0,255,136,0.1); }
         .table tbody td {
             padding: 15px;
-            border-bottom: 1px solid rgba(0, 247, 255, 0.1);
+            border-bottom: 1px solid rgba(0,255,136,0.1);
             vertical-align: middle;
         }
-        
-        .endpoint-name {
-            font-weight: bold;
-            margin-bottom: 5px;
-        }
-        
+        .endpoint-name { font-weight: bold; margin-bottom: 5px; }
         .endpoint-method {
-            background: rgba(0, 247, 255, 0.1);
+            background: rgba(0,255,136,0.1);
             color: var(--primary);
             padding: 3px 8px;
             border-radius: 4px;
@@ -324,118 +303,68 @@
             font-family: monospace;
             float: right;
         }
-        
+
         .btn {
             padding: 8px 15px;
             border-radius: 8px;
             font-weight: 500;
-            transition: all 0.3s ease;
             border: none;
             display: inline-flex;
             align-items: center;
             justify-content: center;
+            transition: all 0.3s ease;
         }
-        
-        .btn i {
-            margin-right: 5px;
-        }
+        .btn i { margin-right: 5px; }
 
         .btn-fail {
-    background: rgba(255, 0, 0, 0.2);
-    color: #ff0000;
-    border: 1px solid #ff0000;
-    animation: blink 1.5s infinite ease-in-out;
-    transition: all 0.3s ease;
-}
-
-@keyframes blink {
-    0%, 100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.5;
-    }
-}
-        
-        .btn-success {
-    background: rgba(0, 200, 83, 0.2);
-    color: #00c853;
-    border: 1px solid #00c853;
-    animation: blink 1.5s infinite ease-in-out;
-    transition: all 0.3s ease;
-}
-
-@keyframes blink {
-    0%, 100% {
-        opacity: 1;
-        box-shadow: 0 0 0 rgba(0, 200, 83, 0);
-    }
-    50% {
-        opacity: 0.7;
-        box-shadow: 0 0 10px rgba(0, 200, 83, 0.5); /* Optional glow effect */
-    }
-}
-        
-        .btn-primary {
-    background: rgba(0, 123, 255, 0.2);
-    color: var(--primary);
-    border: 1px solid var(--primary);
-    animation: gentleShake 3s infinite ease-in-out;
-    transition: all 0.3s ease;
-}
-
-.btn-primary:hover {
-    background: rgba(0, 123, 255, 0.4);
-    transform: translateY(-2px);
-    box-shadow: 0 5px 15px rgba(0, 123, 255, 0.3);
-    animation: gentleShakeHover 3s infinite ease-in-out;
-}
-
-@keyframes gentleShake {
-    0%, 100% {
-        transform: translateX(0) rotate(0deg);
-    }
-    25% {
-        transform: translateX(-1px) rotate(-0.3deg);
-    }
-    50% {
-        transform: translateX(1px) rotate(0.3deg);
-    }
-    75% {
-        transform: translateX(-0.5px) rotate(-0.2deg);
-    }
-}
-
-@keyframes gentleShakeHover {
-    0%, 100% {
-        transform: translateX(0) rotate(0deg) translateY(-2px);
-    }
-    25% {
-        transform: translateX(-1px) rotate(-0.3deg) translateY(-2px);
-    }
-    50% {
-        transform: translateX(1px) rotate(0.3deg) translateY(-2px);
-    }
-    75% {
-        transform: translateX(-0.5px) rotate(-0.2deg) translateY(-2px);
-    }
-}
-        
-        .status-actions {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
+            background: rgba(255,0,0,0.2);
+            color: #ff0000;
+            border: 1px solid #ff0000;
+            animation: blinkRed 1.5s infinite ease-in-out;
         }
-        
-        /* Modal Styles */
+        @keyframes blinkRed {
+            0%,100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .btn-success {
+            background: rgba(0,200,83,0.2);
+            color: #00c853;
+            border: 1px solid #00c853;
+            animation: blinkGreen 1.5s infinite ease-in-out;
+        }
+        @keyframes blinkGreen {
+            0%,100% { opacity: 1; box-shadow: 0 0 0 rgba(0,200,83,0); }
+            50% { opacity: 0.7; box-shadow: 0 0 10px rgba(0,200,83,0.5); }
+        }
+
+        .btn-primary {
+            background: rgba(0,255,136,0.2);
+            color: var(--primary);
+            border: 1px solid var(--primary);
+            animation: gentleShake 3s infinite ease-in-out;
+            cursor: pointer;
+        }
+        .btn-primary:hover {
+            background: rgba(0,255,136,0.4);
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,255,136,0.3);
+            animation: none;
+        }
+        @keyframes gentleShake {
+            0%,100% { transform: translateX(0) rotate(0deg); }
+            25% { transform: translateX(-1px) rotate(-0.3deg); }
+            50% { transform: translateX(1px) rotate(0.3deg); }
+            75% { transform: translateX(-0.5px) rotate(-0.2deg); }
+        }
+
+        .status-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+
+        /* Modal */
         .modal-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0, 0, 0, 0.8);
+            inset: 0;
+            background: rgba(0,0,0,0.8);
             backdrop-filter: blur(5px);
             display: flex;
             justify-content: center;
@@ -445,66 +374,48 @@
             visibility: hidden;
             transition: all 0.3s ease;
         }
-        
-        .modal-overlay.active {
-            opacity: 1;
-            visibility: visible;
-        }
-        
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+
         .modal-container {
-            background: rgba(20, 20, 40, 0.95);
+            background: rgba(20,20,40,0.95);
             border-radius: 15px;
             width: 90%;
             max-width: 600px;
-            max-height: 80vh;
+            max-height: 85vh;
             overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0, 247, 255, 0.3);
-            border: 1px solid rgba(0, 247, 255, 0.3);
+            box-shadow: 0 10px 30px rgba(0,255,136,0.3);
+            border: 1px solid rgba(0,255,136,0.3);
             transform: translateY(20px);
             transition: all 0.3s ease;
         }
-        
-        .modal-overlay.active .modal-container {
-            transform: translateY(0);
-        }
-        
+        .modal-overlay.active .modal-container { transform: translateY(0); }
+
         .modal-header {
             padding: 15px 20px;
-            background: rgba(0, 247, 255, 0.1);
-            border-bottom: 1px solid rgba(0, 247, 255, 0.2);
+            background: rgba(0,255,136,0.1);
+            border-bottom: 1px solid rgba(0,255,136,0.2);
             display: flex;
             justify-content: space-between;
             align-items: center;
         }
-        
-        .modal-title {
-            margin: 0;
-            color: var(--primary);
-            font-size: 1.2rem;
-        }
-        
+        .modal-title { margin: 0; color: var(--primary); font-size: 1.2rem; }
         .modal-close {
-            background: none;
-            border: none;
-            color: var(--light);
-            font-size: 1.5rem;
-            cursor: pointer;
-            transition: all 0.3s ease;
+            background: none; border: none;
+            color: var(--light); font-size: 1.5rem;
+            cursor: pointer; transition: all 0.3s ease;
         }
-        
-        .modal-close:hover {
-            color: var(--primary);
-            transform: rotate(90deg);
-        }
-        
+        .modal-close:hover { color: var(--primary); transform: rotate(90deg); }
+
         .modal-body {
             padding: 20px;
             overflow-y: auto;
-            max-height: 60vh;
+            max-height: 65vh;
+            -webkit-overflow-scrolling: touch;
         }
-        
+        .modal-body::-webkit-scrollbar { display: none; }
+
         .endpoint-url {
-            background: rgba(0, 0, 0, 0.3);
+            background: rgba(0,0,0,0.3);
             border-radius: 8px;
             padding: 10px 15px;
             margin-bottom: 20px;
@@ -512,123 +423,86 @@
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 10px;
         }
-        
         .endpoint-url span {
             overflow-x: auto;
             white-space: nowrap;
             margin-right: 10px;
+            color: var(--primary);
+            font-size: 0.85rem;
         }
-        
+        .endpoint-url span::-webkit-scrollbar { display: none; }
         .btn-copy-url {
-            background: rgba(0, 247, 255, 0.1);
+            background: rgba(0,255,136,0.1);
             color: var(--primary);
             border: 1px solid var(--primary);
             padding: 5px 10px;
             border-radius: 5px;
             font-size: 0.8rem;
             cursor: pointer;
-            transition: all 0.3s ease;
             flex-shrink: 0;
+            transition: all 0.3s ease;
         }
-        
-        .btn-copy-url:hover {
-            background: rgba(0, 247, 255, 0.2);
-        }
-        
-        .form-group {
-            margin-bottom: 15px;
-        }
-        
+        .btn-copy-url:hover { background: rgba(0,255,136,0.2); }
+
+        .form-group { margin-bottom: 15px; }
         .form-label {
             display: block;
             margin-bottom: 5px;
             color: var(--primary);
             font-size: 0.9rem;
         }
-        
         .form-control {
             width: 100%;
             padding: 10px 15px;
-            background: rgba(0, 0, 0, 0.3);
-            border: 1px solid rgba(0, 247, 255, 0.2);
+            background: rgba(0,0,0,0.3);
+            border: 1px solid rgba(0,255,136,0.2);
             border-radius: 8px;
             color: var(--light);
             transition: all 0.3s ease;
         }
-        
         .form-control:focus {
             outline: none;
             border-color: var(--primary);
-            box-shadow: 0 0 10px rgba(0, 247, 255, 0.3);
+            box-shadow: 0 0 10px rgba(0,255,136,0.3);
         }
-        
-        .modal-footer {
-            padding: 15px 20px;
-            background: rgba(0, 247, 255, 0.1);
-            border-top: 1px solid rgba(0, 247, 255, 0.2);
-            display: flex;
-            justify-content: flex-end;
+
+        .btn-test {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: var(--dark);
+            font-weight: bold;
+            padding: 10px 20px;
+            border-radius: 8px;
+            border: none;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            animation: gentleShake 2s infinite ease-in-out;
         }
-        
-       .btn-test {
-    background: linear-gradient(135deg, var(--primary), var(--secondary));
-    color: var(--dark);
-    font-weight: bold;
-    padding: 10px 20px;
-    border-radius: 8px;
-    border: none;
-    cursor: pointer;
-    transition: all 0.3s ease;
-    animation: gentleShake 2s infinite ease-in-out;
-}
+        .btn-test:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,255,136,0.4);
+            animation: none;
+        }
+        .btn-test:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.btn-test:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 5px 15px rgba(0, 247, 255, 0.4);
-    animation: none; /* Optional: stops shaking on hover */
-}
-
-@keyframes gentleShake {
-    0%, 100% {
-        transform: translateX(0) rotate(0deg);
-    }
-    25% {
-        transform: translateX(-2px) rotate(-0.5deg);
-    }
-    50% {
-        transform: translateX(2px) rotate(0.5deg);
-    }
-    75% {
-        transform: translateX(-1px) rotate(-0.3deg);
-    }
-}
-        
         .response-container {
             margin-top: 20px;
-            background: rgba(0, 0, 0, 0.3);
+            background: rgba(0,0,0,0.3);
             border-radius: 8px;
             padding: 15px;
-            position: relative;
             max-height: 300px;
             overflow-y: auto;
         }
-        
         .response-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 10px;
         }
-        
-        .response-title {
-            margin: 0;
-            color: var(--primary);
-            font-size: 1rem;
-        }
-        
+        .response-title { margin: 0; color: var(--primary); font-size: 1rem; }
         .btn-copy {
-            background: rgba(0, 247, 255, 0.1);
+            background: rgba(0,255,136,0.1);
             color: var(--primary);
             border: 1px solid var(--primary);
             padding: 5px 10px;
@@ -637,80 +511,95 @@
             cursor: pointer;
             transition: all 0.3s ease;
         }
-        
-        .btn-copy:hover {
-            background: rgba(0, 247, 255, 0.2);
-        }
-        
+        .btn-copy:hover { background: rgba(0,255,136,0.2); }
         .response-content {
             font-family: monospace;
             white-space: pre-wrap;
             color: var(--light);
             font-size: 0.9rem;
         }
-        
+
         /* Footer */
         .footer {
             text-align: center;
-            padding: 20px;
-            color: rgba(255, 255, 255, 0.6);
-            font-size: 0.9rem;
+            padding: 25px 20px;
+            color: rgba(255,255,255,0.5);
+            font-size: 0.85rem;
+            border-top: 1px solid rgba(0,255,136,0.1);
+            margin-top: 40px;
+            border-radius: 25px 25px 0 0;
         }
-        
+        .footer p { margin: 0; }
         .footer a {
             color: var(--primary);
             text-decoration: none;
+            transition: all 0.3s ease;
         }
-        
-        .footer a:hover {
-            text-decoration: underline;
+        .footer a:hover { text-decoration: underline; filter: brightness(1.2); }
+
+        @keyframes heartbeat {
+            0%,100% { transform: scale(1); }
+            14% { transform: scale(1.3); }
+            28% { transform: scale(1); }
+            42% { transform: scale(1.3); }
+            70% { transform: scale(1); }
         }
-        
-        /* Responsive Adjustments */
+        @keyframes heartColorCycle {
+            0% { color: #f472b6; }
+            16% { color: #4ade80; }
+            33% { color: #60a5fa; }
+            50% { color: #c084fc; }
+            66% { color: #ef4444; }
+            83% { color: #facc15; }
+            100% { color: #f472b6; }
+        }
+        .heart-beat {
+            display: inline-block;
+            animation: heartbeat 1.5s ease-in-out infinite, heartColorCycle 6s linear infinite;
+            font-size: 1em;
+        }
+
+        /* Music */
+        .music-player { position: fixed; bottom: 20px; right: 20px; z-index: 1000; }
+        .music-btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary), var(--primary));
+            background-size: 200% auto;
+            color: var(--dark);
+            border: none;
+            border-radius: 50%;
+            width: 48px;
+            height: 48px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0,255,136,0.3);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.2rem;
+        }
+        .music-btn:hover { transform: translateY(-3px) scale(1.05); box-shadow: 0 8px 20px rgba(0,255,136,0.5); }
+
+        /* Responsive */
         @media (min-width: 992px) {
-            .main-content {
-                margin-left: var(--sidebar-width);
-            }
-            
-            .sidebar {
-                transform: translateX(0);
-            }
-            
-            .menu-toggle {
-                display: none;
-            }
-            
-            .sidebar-close {
-                display: block;
-            }
-            
-            .page-overlay {
-                display: none !important;
-            }
+            .main-content { margin-left: var(--sidebar-width); }
+            .sidebar { transform: translateX(0); }
+            .menu-toggle { display: none; }
+            .page-overlay { display: none !important; }
         }
-        
         @media (max-width: 991px) {
-            .table {
-                min-width: 100%;
-            }
-            
-            .table thead {
-                display: none;
-            }
-            
+            .table { min-width: 100%; }
+            .table thead { display: none; }
             .table tbody tr {
                 display: block;
                 margin-bottom: 15px;
-                border: 1px solid rgba(0, 247, 255, 0.2);
+                border: 1px solid rgba(0,255,136,0.2);
                 border-radius: 8px;
             }
-            
             .table tbody td {
                 display: block;
                 padding: 10px 15px;
-                border-bottom: 1px solid rgba(0, 247, 255, 0.1);
+                border-bottom: 1px solid rgba(0,255,136,0.1);
             }
-            
             .table tbody td::before {
                 content: attr(data-label);
                 font-weight: bold;
@@ -718,76 +607,132 @@
                 margin-bottom: 5px;
                 display: block;
             }
-            
-            .endpoint-method {
-                float: none;
-                display: inline-block;
-                margin-top: 5px;
-            }
-            
-            .status-actions {
-                justify-content: flex-start;
-                gap: 10px;
-            }
+            .endpoint-method { float: none; display: inline-block; margin-top: 5px; }
+            .status-actions { justify-content: flex-start; gap: 10px; }
         }
-        
-        /* Disable scrolling when sidebar is open */
-        body.sidebar-open {
-            overflow: hidden;
-            height: 100vh;
+
+        body.sidebar-open { overflow: hidden; height: 100vh; }
+        body.modal-open { position: fixed; width: 100%; overflow-y: scroll; }
+
+        @media (max-width: 768px) {
+            .sidebar, .page-overlay, .top-nav {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+            }
+            #particles-js { display: none !important; }
         }
     </style>
 </head>
 <body>
     <div id="particles-js"></div>
-    
-    <!-- Page Overlay -->
     <div class="page-overlay"></div>
-    
+
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="sidebar-close">&times;</div>
-        
+
         <div class="profile">
-            <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Ghost" class="profile-img">
+            <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish" class="profile-img">
             <div class="profile-info">
-                <h5>Ghost APIs</h5>
-                <p>Made in Kenya 🇰🇪</p>
+                <h5>Kish API</h5>
+                <p>Made with love 🌍</p>
             </div>
         </div>
-        
+
         <div class="nav-menu">
-            <a href="../" class="nav-item">
+            <a href="./index.html" class="nav-item">
                 <i class="fas fa-tachometer-alt"></i>
-                <span>Dashboard</span>
+                <span>Home</span>
             </a>
-            <a href="#" class="nav-item active">
-                <i class="fas fa-download"></i>
-                <span>Downloader</span>
+            <a href="../ai" class="nav-item"><i class="fas fa-robot"></i><span>AI</span></a>
+            <a href="../fun" class="nav-item"><i class="fas fa-gamepad"></i><span>Fun</span></a>
+            <a href="../tools" class="nav-item"><i class="fas fa-tools"></i><span>Tools</span></a>
+            <a href="../anime" class="nav-item"><i class="fas fa-star"></i><span>Anime</span></a>
+            <a href="../search" class="nav-item"><i class="fas fa-search"></i><span>Search</span></a>
+            <a href="/sports" class="nav-item nav-dropdown-toggle" data-target="sports">
+                <i class="fas fa-futbol"></i><span>Sports</span><i class="fas fa-chevron-down"></i>
             </a>
+            <div class="nav-submenu sports-submenu">
+                <a href="/sports/"><i class="fas fa-th"></i> All</a>
+                <a href="/sports/#sports-football"><i class="fas fa-chevron-right"></i> Football</a>
+                <a href="/sports/#sports-basketball"><i class="fas fa-chevron-right"></i> Basketball</a>
+                <a href="/sports/#sports-livestream"><i class="fas fa-chevron-right"></i> Live Stream</a>
+            </div>
+            <a href="../stalker" class="nav-item"><i class="fas fa-globe"></i><span>Stalker</span></a>
+            <a href="../checker" class="nav-item"><i class="fas fa-key"></i><span>Checker</span></a>
+            <a href="/tempgen" class="nav-item nav-dropdown-toggle" data-target="tempgen">
+                <i class="fas fa-envelope"></i><span>TempGen</span><i class="fas fa-chevron-down"></i>
+            </a>
+            <div class="nav-submenu tempgen-submenu">
+                <a href="/tempgen/"><i class="fas fa-th"></i> All</a>
+                <a href="/tempgen/#tempgen-v1"><i class="fas fa-chevron-right"></i> TempMail v1</a>
+                <a href="/tempgen/#tempgen-v2"><i class="fas fa-chevron-right"></i> TempMail v2</a>
+                <a href="/tempgen/#tempgen-sms"><i class="fas fa-chevron-right"></i> TempNumber</a>
+            </div>
+            <a href="../shortener" class="nav-item"><i class="fas fa-link"></i><span>Shortener</span></a>
+            <a href="#" class="nav-item nav-dropdown-toggle" data-target="ephoto">
+                <i class="fas fa-image"></i><span>Ephoto360</span><i class="fas fa-chevron-down"></i>
+            </a>
+            <div class="nav-submenu ephoto-submenu">
+                <a href="../ephoto"><i class="fas fa-th"></i> All Effects</a>
+                <a href="../ephoto#ep-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
+                <a href="../ephoto#ep-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
+                <a href="../ephoto#ep-triple-text"><i class="fas fa-chevron-right"></i> Triple Text</a>
+            </div>
+            <a href="#" class="nav-item nav-dropdown-toggle" data-target="textpro">
+                <i class="fas fa-font"></i><span>TextPro.me</span><i class="fas fa-chevron-down"></i>
+            </a>
+            <div class="nav-submenu textpro-submenu">
+                <a href="../textpro"><i class="fas fa-th"></i> All Effects</a>
+                <a href="../textpro#tp-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
+                <a href="../textpro#tp-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
+            </div>
+            <a href="#" class="nav-item nav-dropdown-toggle" data-target="photofunia">
+                <i class="fas fa-camera-retro"></i><span>PhotoFunia</span><i class="fas fa-chevron-down"></i>
+            </a>
+            <div class="nav-submenu photofunia-submenu">
+                <a href="/photofunia/"><i class="fas fa-th"></i> All Effects</a>
+                <a href="/photofunia/#pf-image-only"><i class="fas fa-chevron-right"></i> Image Only</a>
+                <a href="/photofunia/#pf-text-only"><i class="fas fa-chevron-right"></i> Text Only</a>
+                <a href="/photofunia/#pf-image-text"><i class="fas fa-chevron-right"></i> Image + Text</a>
+            </div>
+            <a href="./downloader.html" class="nav-item active">
+                <i class="fas fa-download"></i><span>Downloader</span>
+            </a>
+            <a href="../docs" class="nav-item"><i class="fas fa-book"></i><span>Documentation</span></a>
+            <a href="../changelog" class="nav-item"><i class="fas fa-history"></i><span>Api Changelog</span></a>
+            <a href="../contact" class="nav-item"><i class="fas fa-id-card"></i><span>Pricing/Contact</span></a>
         </div>
     </div>
-    
-    <!-- Main Content -->
+
+    <!-- Main -->
     <div class="main-content">
-        <!-- Top Navigation -->
         <div class="top-nav">
-            <div class="menu-toggle">
-                <i class="fas fa-bars"></i>
+            <div class="nav-left">
+                <div class="menu-toggle" aria-label="Toggle sidebar"><i class="fas fa-bars"></i></div>
+                <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish API Logo" class="nav-logo">
+                <h2 class="page-title">KISH APIs</h2>
             </div>
-            <h2 class="page-title">
-                <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Ghost API Logo">
-                GHOST APIs
-            </h2>
-            <div></div> <!-- Empty div for alignment -->
+            <div class="nav-right">
+                <div class="profile-dropdown">
+                    <button class="profile-toggle" id="profileToggle" aria-label="Profile menu">
+                        <i class="fas fa-user-circle"></i>
+                    </button>
+                    <div class="profile-menu" id="profileMenu">
+                        <a href="#" class="profile-menu-item" onclick="event.preventDefault();alert('Feature not yet available')">
+                            <i class="fas fa-user-plus"></i> Sign Up</a>
+                        <a href="#" class="profile-menu-item" onclick="event.preventDefault();alert('Feature not yet available')">
+                            <i class="fas fa-sign-in-alt"></i> Login</a>
+                    </div>
+                </div>
+            </div>
         </div>
-        
-        <!-- API Endpoints Table -->
+
         <div class="dashboard-section">
             <div class="section-header">
                 <h3 class="section-title"><i class="fas fa-download"></i> Downloader Api Endpoints</h3>
             </div>
-            
+
             <div class="table-container">
                 <table class="table">
                     <thead>
@@ -804,17 +749,16 @@
                                 <div class="endpoint-name">2. Facebook</div>
                                 <div class="endpoint-method">GET, JSON</div>
                             </td>
-                            <td data-label="DESCRIPTION">Download Videos and Reels from Faceook</td>
+                            <td data-label="DESCRIPTION">Download Videos and Reels from Facebook</td>
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <!-- Facebook is OFFLINE in API status -->
                                     <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="facebook" data-params='{"url":"https://www.facebook.com/reel/402579285704851?mibextid=rS40aB7S9Ucbxw6v"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
-                          </tr>
-                      <tr>
+                        </tr>
+                        <tr>
                             <td data-label="">
                                 <div class="endpoint-name">6. Ytmp3</div>
                                 <div class="endpoint-method">GET, JSON</div>
@@ -823,13 +767,12 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <!-- YouTube MP3 is ONLINE in API status -->
                                     <button type="button" class="btn btn-success"><i class="fas fa-check-circle"></i> Active</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="ytmp3" data-params='{"url":"https://youtu.be/qF-JLqKtr2Q?feature=shared"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
-                          </tr>
-                      <tr>
+                        </tr>
+                        <tr>
                             <td data-label="">
                                 <div class="endpoint-name">7. Ytmp4</div>
                                 <div class="endpoint-method">GET, JSON</div>
@@ -838,13 +781,12 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <!-- YouTube MP4 is ONLINE in API status -->
                                     <button type="button" class="btn btn-success"><i class="fas fa-check-circle"></i> Active</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="ytmp4" data-params='{"url":"https://youtu.be/wdJrTQJh1ZQ?feature=shared"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
-                          </tr>
-                      <tr>
+                        </tr>
+                        <tr>
                             <td data-label="">
                                 <div class="endpoint-name">19. InstaDl</div>
                                 <div class="endpoint-method">GET, JSON</div>
@@ -853,28 +795,26 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <!-- Instagram is OFFLINE in API status -->
                                     <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="instagram" data-params='{"url":"https://www.instagram.com/reel/C9bjQfRprHK"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
-                          </tr>
-                      <tr>
+                        </tr>
+                        <tr>
                             <td data-label="">
                                 <div class="endpoint-name">22. TwitterDl</div>
                                 <div class="endpoint-method">GET, JSON</div>
                             </td>
-                            <td data-label="DESCRIPTION">Download Media from Twitter(x)</td>
+                            <td data-label="DESCRIPTION">Download Media from Twitter(X)</td>
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <!-- Twitter is OFFLINE in API status -->
                                     <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="twitter" data-params='{"url":"https://twitter.com/elonmusk/status/1822355008559489216?ref_src=twsrc%5Egoogle%7Ctwcamp%5Eserp%7Ctwgr%5Etweet"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
-                          </tr>
-                       <tr>
+                        </tr>
+                        <tr>
                             <td data-label="">
                                 <div class="endpoint-name">30. Tiktok</div>
                                 <div class="endpoint-method">GET, JSON</div>
@@ -883,28 +823,41 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <!-- TikTok is OFFLINE in API status -->
                                     <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="tiktok" data-params='{"url":"https://vm.tiktok.com/ZMrgKWmVd"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
-                          </tr>
+                        </tr>
                     </tbody>
                 </table>
             </div>
         </div>
-        
+
         <div class="footer">
-            <p>&copy; 2025 Ghost | All Rights Reserved</p>
+            <p>
+                &copy; 2024-
+                <script>document.write(new Date().getFullYear());</script>
+                <a href="#">Kish Tech</a> | Made with <span class="heart-beat">&hearts;</span>
+            </p>
         </div>
     </div>
-    
-    <!-- Test Endpoint Modal -->
-    <div class="modal-overlay" id="testModal">
+
+    <!-- Music -->
+    <div class="music-player">
+        <audio id="backgroundMusic" autoplay loop>
+            <source src="https://files.gifted.co.ke/audio/my_story.mp3" />
+        </audio>
+        <button id="toggleMusic" class="music-btn" aria-label="Toggle music">
+            <i class="fas fa-pause"></i>
+        </button>
+    </div>
+
+    <!-- Test Modal -->
+    <div class="modal-overlay" id="testModal" role="dialog" aria-modal="true" aria-labelledby="testModalTitle">
         <div class="modal-container">
             <div class="modal-header">
-                <h3 class="modal-title"><i class="fas fa-bolt"></i> Test Endpoint</h3>
-                <button class="modal-close" id="modalClose">&times;</button>
+                <h3 class="modal-title" id="testModalTitle"><i class="fas fa-bolt"></i> Test Endpoint</h3>
+                <button class="modal-close" id="modalClose" aria-label="Close">&times;</button>
             </div>
             <div class="modal-body">
                 <div class="endpoint-url" id="endpointUrlContainer">
@@ -913,7 +866,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="apiKey">ApiKey</label>
-                    <input type="text" class="form-control" id="apiKey" placeholder="Enter your API key">
+                    <input type="text" class="form-control" id="apiKey" value="kish" placeholder="Enter your API key">
                 </div>
                 <div id="dynamicFields"></div>
                 <button class="btn-test" id="executeTest"><i class="fas fa-play"></i> Test Endpoint</button>
@@ -929,327 +882,285 @@
     </div>
 
     <script>
-    // Initialize particles.js
-    particlesJS("particles-js", {
-        "particles": {
-            "number": {
-                "value": 80,
-                "density": {
-                    "enable": true,
-                    "value_area": 800
-                }
+        // Particles
+        particlesJS("particles-js", {
+            particles: {
+                number: { value: 60, density: { enable: true, value_area: 800 } },
+                color: { value: "#00ff88" },
+                shape: { type: "circle", stroke: { width: 0, color: "#000" } },
+                opacity: { value: 0.5, random: false },
+                size: { value: 3, random: true },
+                line_linked: { enable: true, distance: 150, color: "#00ff88", opacity: 0.2, width: 1 },
+                move: { enable: true, speed: 2, direction: "none", out_mode: "out" }
             },
-            "color": {
-                "value": "#00f7ff"
-            },
-            "shape": {
-                "type": "circle",
-                "stroke": {
-                    "width": 0,
-                    "color": "#000000"
-                }
-            },
-            "opacity": {
-                "value": 0.5,
-                "random": false,
-                "anim": {
-                    "enable": false,
-                    "speed": 1,
-                    "opacity_min": 0.1,
-                    "sync": false
-                }
-            },
-            "size": {
-                "value": 3,
-                "random": true,
-                "anim": {
-                    "enable": false,
-                    "speed": 40,
-                    "size_min": 0.1,
-                    "sync": false
-                }
-            },
-            "line_linked": {
-                "enable": true,
-                "distance": 150,
-                "color": "#00f7ff",
-                "opacity": 0.2,
-                "width": 1
-            },
-            "move": {
-                "enable": true,
-                "speed": 2,
-                "direction": "none",
-                "random": false,
-                "straight": false,
-                "out_mode": "out",
-                "bounce": false,
-                "attract": {
-                    "enable": false,
-                    "rotateX": 600,
-                    "rotateY": 1200
-                }
-            }
-        },
-        "interactivity": {
-            "detect_on": "canvas",
-            "events": {
-                "onhover": {
-                    "enable": true,
-                    "mode": "grab"
+            interactivity: {
+                detect_on: "canvas",
+                events: {
+                    onhover: { enable: true, mode: "grab" },
+                    onclick: { enable: true, mode: "push" },
+                    resize: true
                 },
-                "onclick": {
-                    "enable": true,
-                    "mode": "push"
-                },
-                "resize": true
-            },
-            "modes": {
-                "grab": {
-                    "distance": 140,
-                    "line_linked": {
-                        "opacity": 0.5
-                    }
-                },
-                "push": {
-                    "particles_nb": 4
+                modes: {
+                    grab: { distance: 140, line_linked: { opacity: 0.5 } },
+                    push: { particles_nb: 4 }
                 }
-            }
-        },
-        "retina_detect": true
-    });
+            },
+            retina_detect: true
+        });
 
-    // Sidebar toggle functionality
-    const menuToggle = document.querySelector('.menu-toggle');
-    const sidebar = document.querySelector('.sidebar');
-    const sidebarClose = document.querySelector('.sidebar-close');
-    const pageOverlay = document.querySelector('.page-overlay');
+        // Sidebar
+        const menuToggle = document.querySelector('.menu-toggle');
+        const sidebar = document.querySelector('.sidebar');
+        const sidebarClose = document.querySelector('.sidebar-close');
+        const pageOverlay = document.querySelector('.page-overlay');
 
-    function openSidebar() {
-        sidebar.classList.add('active');
-        pageOverlay.classList.add('active');
-        document.body.classList.add('sidebar-open');
-    }
-
-    function closeSidebar() {
-        sidebar.classList.remove('active');
-        pageOverlay.classList.remove('active');
-        document.body.classList.remove('sidebar-open');
-    }
-
-    function toggleSidebar() {
-        if (sidebar.classList.contains('active')) {
-            closeSidebar();
-        } else {
-            openSidebar();
-        }
-    }
-
-    // Event listeners
-    menuToggle.addEventListener('click', toggleSidebar);
-    sidebarClose.addEventListener('click', closeSidebar);
-    pageOverlay.addEventListener('click', closeSidebar);
-
-    // Handle responsive behavior
-    function handleResponsive() {
-        if (window.innerWidth >= 992) {
-            // Desktop - always show sidebar, hide overlay
+        function openSidebar() {
             sidebar.classList.add('active');
-            pageOverlay.classList.remove('active');
-            document.body.classList.remove('sidebar-open');
-        } else {
-            // Mobile - hide sidebar by default
-            sidebar.classList.remove('active');
+            if (window.innerWidth < 992) {
+                pageOverlay.classList.add('active');
+                document.body.classList.add('sidebar-open');
+            }
         }
-    }
+        function closeSidebar() {
+            if (window.innerWidth < 992) {
+                sidebar.classList.remove('active');
+                pageOverlay.classList.remove('active');
+                document.body.classList.remove('sidebar-open');
+            }
+        }
+        function toggleSidebar() {
+            if (window.innerWidth >= 992) return;
+            if (sidebar.classList.contains('active')) closeSidebar();
+            else openSidebar();
+        }
 
-    // Initialize and watch for resize
-    handleResponsive();
-    window.addEventListener('resize', handleResponsive);
+        if (menuToggle) menuToggle.addEventListener('click', toggleSidebar);
+        if (sidebarClose) sidebarClose.addEventListener('click', closeSidebar);
+        if (pageOverlay) pageOverlay.addEventListener('click', closeSidebar);
 
-    // Test Endpoint Modal
-    const testButtons = document.querySelectorAll('.test-btn');
-    const testModal = document.getElementById('testModal');
-    const modalClose = document.getElementById('modalClose');
-    const executeTest = document.getElementById('executeTest');
-    const responseContainer = document.getElementById('responseContainer');
-    const responseContent = document.getElementById('responseContent');
-    const copyResponse = document.getElementById('copyResponse');
-    const apiKeyInput = document.getElementById('apiKey');
-    const dynamicFields = document.getElementById('dynamicFields');
-    const endpointUrl = document.getElementById('endpointUrl');
-    const copyEndpointUrl = document.getElementById('copyEndpointUrl');
-    const endpointUrlContainer = document.getElementById('endpointUrlContainer');
-    
-    let currentEndpoint = '';
-    let currentParams = {};
+        function handleResponsive() {
+            if (window.innerWidth >= 992) {
+                sidebar.classList.add('active');
+                pageOverlay.classList.remove('active');
+                document.body.classList.remove('sidebar-open');
+            } else {
+                sidebar.classList.remove('active');
+                pageOverlay.classList.remove('active');
+                document.body.classList.remove('sidebar-open');
+            }
+        }
+        handleResponsive();
+        window.addEventListener('resize', handleResponsive);
 
-    testButtons.forEach(button => {
-        button.addEventListener('click', () => {
-            currentEndpoint = button.dataset.endpoint;
-            currentParams = JSON.parse(button.dataset.params);
-            
-            // Set API key from params if available
-            apiKeyInput.value = currentParams.apikey || '';
-            
-            // Generate dynamic fields
-            dynamicFields.innerHTML = '';
-            for (const key in currentParams) {
-                if (key !== 'apikey') {
+        // Submenu accordion
+        document.addEventListener("DOMContentLoaded", function () {
+            const dropdownToggles = document.querySelectorAll(".nav-dropdown-toggle");
+            dropdownToggles.forEach(function (toggle) {
+                toggle.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const submenu = this.nextElementSibling;
+                    if (!submenu || !submenu.classList.contains("nav-submenu")) return;
+                    const isOpen = submenu.classList.contains("open");
+                    dropdownToggles.forEach(function (t) {
+                        t.classList.remove("open");
+                        const s = t.nextElementSibling;
+                        if (s && s.classList.contains("nav-submenu")) s.classList.remove("open");
+                    });
+                    if (!isOpen) {
+                        this.classList.add("open");
+                        submenu.classList.add("open");
+                    }
+                });
+            });
+
+            // Profile dropdown
+            const profileToggle = document.getElementById("profileToggle");
+            const profileMenu = document.getElementById("profileMenu");
+            if (profileToggle && profileMenu) {
+                profileToggle.addEventListener("click", (e) => {
+                    e.stopPropagation();
+                    profileMenu.classList.toggle("active");
+                });
+                document.addEventListener("click", () => {
+                    profileMenu.classList.remove("active");
+                });
+            }
+        });
+
+        // Music
+        const audio = document.getElementById("backgroundMusic");
+        const toggleButton = document.getElementById("toggleMusic");
+
+        function forcePlay() {
+            audio.play().then(() => {
+                toggleButton.innerHTML = '<i class="fas fa-pause"></i>';
+            }).catch(() => {
+                toggleButton.innerHTML = '<i class="fas fa-play"></i>';
+                document.addEventListener("click", function resumePlay() {
+                    audio.play().then(() => {
+                        toggleButton.innerHTML = '<i class="fas fa-pause"></i>';
+                    });
+                    document.removeEventListener("click", resumePlay);
+                }, { once: true });
+            });
+        }
+        forcePlay();
+
+        toggleButton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (audio.paused) {
+                audio.play();
+                toggleButton.innerHTML = '<i class="fas fa-pause"></i>';
+            } else {
+                audio.pause();
+                toggleButton.innerHTML = '<i class="fas fa-play"></i>';
+            }
+        });
+
+        // Test Endpoint Modal
+        const testButtons = document.querySelectorAll('.test-btn');
+        const testModal = document.getElementById('testModal');
+        const modalClose = document.getElementById('modalClose');
+        const executeTest = document.getElementById('executeTest');
+        const responseContainer = document.getElementById('responseContainer');
+        const responseContent = document.getElementById('responseContent');
+        const copyResponse = document.getElementById('copyResponse');
+        const apiKeyInput = document.getElementById('apiKey');
+        const dynamicFields = document.getElementById('dynamicFields');
+        const endpointUrl = document.getElementById('endpointUrl');
+        const copyEndpointUrl = document.getElementById('copyEndpointUrl');
+
+        let currentEndpoint = '';
+        let currentParams = {};
+        let _savedScroll = 0;
+
+        testButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                currentEndpoint = button.dataset.endpoint;
+                currentParams = JSON.parse(button.dataset.params);
+
+                apiKeyInput.value = 'kish';
+
+                dynamicFields.innerHTML = '';
+                for (const key in currentParams) {
+                    if (key === 'apikey') continue;
                     const formGroup = document.createElement('div');
                     formGroup.className = 'form-group';
-                    
+
                     const label = document.createElement('label');
                     label.className = 'form-label';
                     label.textContent = key.charAt(0).toUpperCase() + key.slice(1);
                     label.htmlFor = key;
-                    
+
                     const input = document.createElement('input');
                     input.type = 'text';
                     input.className = 'form-control';
                     input.id = key;
                     input.placeholder = `Enter ${key}`;
                     input.value = currentParams[key];
-                    
+
                     formGroup.appendChild(label);
                     formGroup.appendChild(input);
                     dynamicFields.appendChild(formGroup);
                 }
-            }
-            
-            // Update endpoint URL display
-            updateEndpointUrl();
-            
-            // Hide response container
-            responseContainer.style.display = 'none';
-            
-            // Show modal
-            testModal.classList.add('active');
-        });
-    });
 
-    modalClose.addEventListener('click', () => {
-        testModal.classList.remove('active');
-    });
+                updateEndpointUrl();
+                responseContainer.style.display = 'none';
 
-    function updateEndpointUrl() {
-        const params = { apikey: apiKeyInput.value };
-        const inputs = dynamicFields.querySelectorAll('.form-control');
-        
-        inputs.forEach(input => {
-            params[input.id] = input.value;
+                _savedScroll = window.scrollY || window.pageYOffset;
+                document.body.style.top = `-${_savedScroll}px`;
+                testModal.classList.add('active');
+                document.body.classList.add('modal-open');
+            });
         });
 
-        const currentDomain = window.location.hostname;
-        // Handle localhost case
-        const apiBase = currentDomain === 'localhost' 
-            ? 'http://localhost:3000' 
-            : `https://${currentDomain}`;
-        
-        const queryString = new URLSearchParams(params).toString();
-        endpointUrl.textContent = `${apiBase}/api/download/${currentEndpoint}?${queryString}`;
-    }
-
-    // Update endpoint URL when inputs change
-    apiKeyInput.addEventListener('input', updateEndpointUrl);
-    document.addEventListener('input', function(e) {
-        if (e.target.classList.contains('form-control')) {
-            updateEndpointUrl();
-        }
-    });
-
-    executeTest.addEventListener('click', async () => {
-        // Get all parameter values
-        const params = { apikey: apiKeyInput.value };
-        const inputs = dynamicFields.querySelectorAll('.form-control');
-        
-        inputs.forEach(input => {
-            params[input.id] = input.value;
-        });
-        
-        // Build URL using the same logic as displayed
-        const currentDomain = window.location.hostname;
-        const apiBase = currentDomain === 'localhost' 
-            ? 'http://localhost:3000' 
-            : `https://${currentDomain}`;
-        const queryString = new URLSearchParams(params).toString();
-        const url = `${apiBase}/api/download/${currentEndpoint}?${queryString}`;
-        
-        try {
-            // Show loading state
-            executeTest.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
-            executeTest.disabled = true;
-            
-            // Make API call
-            const response = await fetch(url);
-            const data = await response.json();
-            
-            // Display response
-            responseContent.textContent = JSON.stringify(data, null, 2);
-            responseContainer.style.display = 'block';
-            
-            // Don't auto-scroll, let user scroll manually
-        } catch (error) {
-            responseContent.textContent = `Error: ${error.message}`;
-            responseContainer.style.display = 'block';
-        } finally {
-            executeTest.innerHTML = '<i class="fas fa-play"></i> Test Endpoint';
-            executeTest.disabled = false;
-        }
-    });
-
-    // Improved copy functionality with fallback
-    async function copyToClipboard(text, buttonElement) {
-        try {
-            await navigator.clipboard.writeText(text);
-            const originalHTML = buttonElement.innerHTML;
-            buttonElement.innerHTML = '<i class="fas fa-check"></i> Copied!';
-            setTimeout(() => {
-                buttonElement.innerHTML = originalHTML;
-            }, 2000);
-        } catch (err) {
-            console.error('Failed to copy: ', err);
-            // Fallback for older browsers
-            const textarea = document.createElement('textarea');
-            textarea.value = text;
-            document.body.appendChild(textarea);
-            textarea.select();
-            document.execCommand('copy');
-            document.body.removeChild(textarea);
-            
-            const originalHTML = buttonElement.innerHTML;
-            buttonElement.innerHTML = '<i class="fas fa-check"></i> Copied!';
-            setTimeout(() => {
-                buttonElement.innerHTML = originalHTML;
-            }, 2000);
-        }
-    }
-
-    copyResponse.addEventListener('click', () => {
-        copyToClipboard(responseContent.textContent, copyResponse);
-    });
-
-    copyEndpointUrl.addEventListener('click', () => {
-        copyToClipboard(endpointUrl.textContent, copyEndpointUrl);
-    });
-
-    // Close modal when clicking outside
-    testModal.addEventListener('click', (e) => {
-        if (e.target === testModal) {
+        function closeModal() {
             testModal.classList.remove('active');
+            const mb = testModal.querySelector('.modal-body');
+            if (mb) { mb.scrollTop = 0; mb.scrollLeft = 0; }
+            if (responseContent) { responseContent.scrollTop = 0; responseContent.scrollLeft = 0; }
+            document.body.classList.remove('modal-open');
+            document.body.style.top = '';
+            window.scrollTo({ top: _savedScroll, behavior: 'instant' });
         }
-    });
 
-    // Initialize table row numbers
-    document.addEventListener('DOMContentLoaded', function() {
-        const rows = document.querySelectorAll('tbody tr');
-        rows.forEach((row, index) => {
-            const th = row.querySelector('th[scope="row"]');
-            if (th) {
-                th.textContent = index + 1;
+        modalClose.addEventListener('click', closeModal);
+        testModal.addEventListener('click', (e) => {
+            if (e.target === testModal) closeModal();
+        });
+
+        function buildApiBase() {
+            const host = window.location.hostname;
+            if (host === 'localhost' || host === '127.0.0.1') {
+                return 'http://localhost:3000';
+            }
+            return `${window.location.protocol}//${window.location.host}`;
+        }
+
+        function updateEndpointUrl() {
+            const params = { apikey: apiKeyInput.value };
+            const inputs = dynamicFields.querySelectorAll('.form-control');
+            inputs.forEach(input => { params[input.id] = input.value; });
+
+            const queryString = new URLSearchParams(params).toString();
+            endpointUrl.textContent = `${buildApiBase()}/api/download/${currentEndpoint}?${queryString}`;
+        }
+
+        apiKeyInput.addEventListener('input', updateEndpointUrl);
+        document.addEventListener('input', function (e) {
+            if (e.target.classList.contains('form-control')) updateEndpointUrl();
+        });
+
+        executeTest.addEventListener('click', async () => {
+            const params = { apikey: apiKeyInput.value };
+            const inputs = dynamicFields.querySelectorAll('.form-control');
+            inputs.forEach(input => { params[input.id] = input.value; });
+
+            const queryString = new URLSearchParams(params).toString();
+            const url = `${buildApiBase()}/api/download/${currentEndpoint}?${queryString}`;
+
+            try {
+                executeTest.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+                executeTest.disabled = true;
+
+                const response = await fetch(url);
+                let data;
+                try {
+                    data = await response.json();
+                } catch {
+                    data = { status: response.status, statusText: response.statusText, body: await response.text() };
+                }
+
+                responseContent.textContent = JSON.stringify(data, null, 2);
+                responseContainer.style.display = 'block';
+            } catch (error) {
+                responseContent.textContent = `Error: ${error.message}`;
+                responseContainer.style.display = 'block';
+            } finally {
+                executeTest.innerHTML = '<i class="fas fa-play"></i> Test Endpoint';
+                executeTest.disabled = false;
             }
         });
-    });
-</script>
+
+        async function copyToClipboard(text, buttonElement) {
+            try {
+                await navigator.clipboard.writeText(text);
+            } catch {
+                const textarea = document.createElement('textarea');
+                textarea.value = text;
+                document.body.appendChild(textarea);
+                textarea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textarea);
+            }
+            const originalHTML = buttonElement.innerHTML;
+            buttonElement.innerHTML = '<i class="fas fa-check"></i> Copied!';
+            setTimeout(() => { buttonElement.innerHTML = originalHTML; }, 2000);
+        }
+
+        copyResponse.addEventListener('click', () => copyToClipboard(responseContent.textContent, copyResponse));
+        copyEndpointUrl.addEventListener('click', () => copyToClipboard(endpointUrl.textContent, copyEndpointUrl));
+    </script>
 </body>
 </html>
