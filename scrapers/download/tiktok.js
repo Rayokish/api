@@ -1,7 +1,7 @@
 
 const API_URL = 'https://api.interapi.dev/api/v1/tiktok';
 
-// Use your newly regenerated API key here
+// Put your regenerated InterAPI key here
 const API_KEY = 'ia_live_364fd4d83cd200cbf865adb195f01f7f8b1e0262af42bba8';
 
 async function tiktokDl(url) {
@@ -35,18 +35,32 @@ async function tiktokDl(url) {
     try {
         const params = new URLSearchParams({ url });
 
-        const resp = await fetch(`${API_URL}?${params}`, {
+        const resp = await fetch(`${API_URL}?${params.toString()}`, {
             method: 'GET',
             headers: {
                 'X-API-Key': API_KEY,
-                'Accept': 'application/json'
+                'Accept': 'application/json',
+                'User-Agent': 'KishAPI/2.0'
             },
             signal: AbortSignal.timeout(60000)
         });
 
-        const data = await resp.json().catch(() => ({}));
+        const responseText = await resp.text();
+
+        let data;
+
+        try {
+            data = JSON.parse(responseText);
+        } catch {
+            data = { error: responseText };
+        }
 
         if (!resp.ok) {
+            console.error('[TikTok] InterAPI error:', {
+                status: resp.status,
+                body: data
+            });
+
             throw new Error(
                 data.error ||
                 data.message ||
@@ -55,14 +69,18 @@ async function tiktokDl(url) {
         }
 
         if (data.status !== 'success') {
+            console.error('[TikTok] Extraction response:', data);
+
             throw new Error(
                 data.error ||
                 data.message ||
-                'TikTok extraction failed'
+                'InterAPI extraction failed'
             );
         }
 
-        const media = Array.isArray(data.media) ? data.media : [];
+        const media = Array.isArray(data.media)
+            ? data.media
+            : [];
 
         const videos = media.filter(item =>
             item.type === 'video' && item.url
@@ -84,6 +102,7 @@ async function tiktokDl(url) {
             videos[0]?.url;
 
         if (!videoUrl) {
+            console.error('[TikTok] No video URL in response:', data);
             throw new Error('No downloadable video found in InterAPI response');
         }
 
