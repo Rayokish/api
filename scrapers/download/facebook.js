@@ -1,15 +1,8 @@
 
-const axios = require("axios");
-const cheerio = require("cheerio");
+const { spawn } = require("child_process");
 
-const BASE_URL = "https://fdown.net";
-const DOWNLOAD_URL = `${BASE_URL}/download.php`;
-
-const sleep = (ms) =>
-    new Promise(resolve => setTimeout(resolve, ms));
-
-const USER_AGENT =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const PYTHON_BIN = process.env.PYTHON_BIN || "python3";
+const TIMEOUT_MS = 60000;
 
 function validateFacebookUrl(value) {
     let parsed;
@@ -29,52 +22,121 @@ function validateFacebookUrl(value) {
         host === "fb.com" ||
         host.endsWith(".fb.com");
 
-    if (
-        !["http:", "https:"].includes(parsed.protocol) ||
-        !allowed
-    ) {
+    if (!["http:", "https:"].includes(parsed.protocol) || !allowed) {
         throw new Error("Please provide a valid Facebook video URL");
     }
 
     return parsed.href;
 }
 
-function decodeLink(link) {
-    if (!link) return null;
+function runYtDlp(url) {
+    return new Promise((resolve, reject) => {
+        const args = [
+            "-m",
+            "yt_dlp",
+            "--dump-single-json",
+            "--no-warnings",
+            "--no-playlist",
+            "--socket-timeout", "20",
+            "--retries", "2",
+            "--extractor-retries", "2",
+            url
+        ];
 
-    try {
-        const decoded = cheerio.load("<div></div>")("div");
-        decoded.html(link);
+        const child = spawn(PYTHON_BIN, args, {
+            stdio: ["ignore", "pipe", "pipe"],
+            env: process.env
+        });
 
-        const value = decoded.text().trim();
-        const parsed = new URL(value, BASE_URL);
+        let stdout = "";
+        let stderr = "";
+        let settled = false;
 
-        if (!["https:", "http:"].includes(parsed.protocol)) {
-            return null;
-        }
+        const finish = (error, result) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
 
-        return parsed.href;
-    } catch {
-        return null;
-    }
+            if (error) reject(error);
+            else resolve(result);
+        };
+
+        const timer = setTimeout(() => {
+            child.kill("SIGKILL");
+            finish(new Error("Facebook extraction timed out"));
+        }, TIMEOUT_MS);
+
+        child.stdout.on("data", chunk => {
+            stdout += chunk.toString();
+
+            if (stdout.length > 5 * 1024 * 1024) {
+                child.kill("SIGKILL");
+                finish(new Error("yt-dlp response exceeded size limit"));
+            }
+        });
+
+        child.stderr.on("data", chunk => {
+            stderr += chunk.toString();
+            if (stderr.length > 20000) {
+                stderr = stderr.slice(-20000);
+            }
+        });
+
+        child.on("error", error => {
+            finish(new Error(`Unable to start yt-dlp: ${error.message}`));
+        });
+
+        child.on("close", code => {
+            if (code !== 0) {
+                const detail = stderr.trim() || `Process exited with code ${code}`;
+                return finish(new Error(`Facebook extraction failed: ${detail}`));
+            }
+
+            try {
+                const info = JSON.parse(stdout.trim());
+
+                if (!info || !info.formats) {
+                    throw new Error("No video metadata returned");
+                }
+
+                finish(null, info);
+            } catch (error) {
+                finish(new Error(`Invalid yt-dlp response: ${error.message}`));
+            }
+        });
+    });
 }
 
-function extractLinks(html) {
-    const $ = cheerio.load(html);
+function getVideoLinks(info) {
+    const formats = (info.formats || [])
+        .filter(format =>
+            format.url &&
+            format.vcodec &&
+            format.vcodec !== "none"
+        );
 
-    const hd =
-        $("#hdlink").attr("href") ||
-        $("#btn_download_hd").attr("href") ||
-        null;
+    const progressive = formats.filter(format =>
+        format.acodec && format.acodec !== "none"
+    );
 
-    const sd =
-        $("#sdlink").attr("href") ||
-        $("#btn_download_sd").attr("href") ||
-        null;
+    const hd = progressive
+        .filter(format => (format.height || 0) >= 720)
+        .sort((a, b) => (b.height || 0) - (a.height || 0))[0];
+
+    const sd = progressive
+        .filter(format => (format.height || 0) < 720)
+        .sort((a, b) => (b.height || 0) - (a.height || 0))[0];
+
+    // Prefer a progressive format because it contains both audio and video.
+    // Fall back to yt-dlp's selected combined format if available.
+    const fallback = info.url
+        ? info
+        : null;
 
     return {
-        hd: decodeLink(hd),
-        sd: decodeLink(sd)
+        hd: hd?.url || null,
+        sd: sd?.url || null,
+        fallback: fallback?.url || null
     };
 }
 
@@ -85,115 +147,30 @@ async function fbkDl(facebookUrl) {
 
     const videoUrl = validateFacebookUrl(facebookUrl);
 
-    const postData = new URLSearchParams({
-        URLz: videoUrl
-    }).toString();
+    console.log("[Facebook] Extraction started");
 
-    const config = {
-        headers: {
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Content-Type": "application/x-www-form-urlencoded",
-            "Origin": BASE_URL,
-            "Referer": `${BASE_URL}/`,
-            "Accept-Language": "en-US,en;q=0.9"
-        },
-        timeout: 25000,
-        maxRedirects: 5,
-        responseType: "text",
-        validateStatus: status => status >= 200 && status < 400
+    const info = await runYtDlp(videoUrl);
+    const links = getVideoLinks(info);
+
+    const downloadUrl =
+        links.hd ||
+        links.sd ||
+        links.fallback;
+
+    if (!downloadUrl) {
+        throw new Error(
+            "No downloadable video format found. The video may be private, restricted, or require authentication."
+        );
+    }
+
+    console.log("[Facebook] Extraction successful");
+
+    return {
+        title: info.title || "Facebook Video",
+        hd: links.hd,
+        sd: links.sd,
+        download_url: downloadUrl
     };
-
-    let lastError;
-
-    for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-            console.log(
-                `[Facebook] Request attempt ${attempt}/3`
-            );
-
-            const response = await axios.post(
-                DOWNLOAD_URL,
-                postData,
-                config
-            );
-
-            const html = response.data;
-
-            if (typeof html !== "string" || !html.length) {
-                throw new Error("FDOWN returned an empty response");
-            }
-
-            if (
-                /Just a moment|Checking your browser|cf-chl-/i.test(html)
-            ) {
-                throw new Error(
-                    "FDOWN anti-bot protection blocked the request"
-                );
-            }
-
-            const { hd, sd } = extractLinks(html);
-
-            if (!hd && !sd) {
-                throw new Error(
-                    "No video links found. The video may be private or FDOWN may have changed its response format."
-                );
-            }
-
-            console.log("[Facebook] Video links extracted successfully");
-
-            return {
-                title: "Facebook Video",
-                hd: hd || null,
-                sd: sd || null,
-                download_url: hd || sd
-            };
-
-        } catch (error) {
-            lastError = error;
-
-            const code = error.code;
-            const status = error.response?.status;
-
-            const retryable =
-                [
-                    "EAI_AGAIN",
-                    "ENOTFOUND",
-                    "ECONNRESET",
-                    "ETIMEDOUT",
-                    "ECONNREFUSED"
-                ].includes(code) ||
-                status === 429 ||
-                (status >= 500 && status <= 599);
-
-            console.error(
-                `[Facebook] Attempt ${attempt} failed:`,
-                code || status || error.message
-            );
-
-            if (!retryable || attempt === 3) {
-                break;
-            }
-
-            await sleep(attempt * 2000);
-        }
-    }
-
-    if (lastError?.code === "EAI_AGAIN") {
-        throw new Error("FDOWN DNS resolution failed. Try again later.");
-    }
-
-    if (lastError?.response?.status === 403) {
-        throw new Error("FDOWN blocked the request (HTTP 403).");
-    }
-
-    if (lastError?.response?.status === 429) {
-        throw new Error("FDOWN rate limit reached.");
-    }
-
-    throw new Error(
-        lastError?.message || "Facebook video download failed"
-    );
 }
 
 module.exports = { fbkDl };
