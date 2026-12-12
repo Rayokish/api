@@ -1,0 +1,427 @@
+openapi: 3.1.0
+info:
+  title: GHOST API
+  version: 2.0.0
+  description: >-
+    GHOST API provides social media URL resolution, media inspection and image
+    transforms, text and creative utilities, developer tools, and operational
+    health. Upstream-dependent features may be degraded or unavailable; no
+    download URL is returned unless a configured provider supplied it.
+servers:
+  - url: https://api.kishtech.co.ke
+    description: Production URL; route availability depends on deployment state.
+  - url: http://localhost:3000
+    description: Local development
+security:
+  - ApiKey: []
+tags:
+  - name: Status
+  - name: Downloaders
+  - name: Media
+  - name: Text
+  - name: Creative
+  - name: Developer
+paths:
+  /health:
+    get:
+      tags: [Status]
+      security: []
+      summary: Liveness probe
+      responses:
+        '200': { description: Process is responding }
+  /health/ready:
+    get:
+      tags: [Status]
+      security: []
+      summary: Readiness probe
+      responses:
+        '200': { description: Process is ready }
+        '503': { description: Process is not ready }
+  /status:
+    get:
+      tags: [Status]
+      security: []
+      summary: Full endpoint and provider status
+      responses:
+        '200': { description: Live status, endpoint catalog and provider health }
+  /runtime:
+    get:
+      tags: [Status]
+      security: []
+      summary: Runtime statistics
+      responses:
+        '200': { description: Process uptime, memory and request counts }
+  /api/catalog:
+    get:
+      tags: [Status]
+      security: []
+      summary: Endpoint catalog
+      responses:
+        '200': { description: Categorized endpoint catalog }
+  /api/providers:
+    get:
+      tags: [Status]
+      security: []
+      summary: All provider health
+      responses:
+        '200': { description: Provider health and fallback statistics }
+  /api/download/ytmp3:
+    get:
+      tags: [Downloaders]
+      summary: Resolve YouTube audio and create an MP3 download
+      parameters:
+        - {$ref: '#/components/parameters/url'}
+      responses:
+        '200': { description: Real MP3 download result }
+        '400': {$ref: '#/components/responses/ApiError'}
+        '503': {$ref: '#/components/responses/ApiError'}
+  /api/download/ytmp4:
+    get:
+      tags: [Downloaders]
+      summary: Resolve YouTube video
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Real video result }
+        '502': {$ref: '#/components/responses/ApiError'}
+  /api/download/tiktok:
+    get:
+      tags: [Downloaders]
+      summary: Resolve a public TikTok URL
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Provider-supplied media and metadata }
+        '502': {$ref: '#/components/responses/ApiError'}
+  /api/download/instagram:
+    get:
+      tags: [Downloaders]
+      summary: Resolve accessible public Instagram media
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Provider-supplied media result }
+        '503': {$ref: '#/components/responses/ApiError'}
+  /api/download/facebook:
+    get:
+      tags: [Downloaders]
+      summary: Resolve accessible public Facebook video
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Provider-supplied media result }
+        '503': {$ref: '#/components/responses/ApiError'}
+  /api/download/twitter:
+    get:
+      tags: [Downloaders]
+      summary: Resolve X/Twitter post media
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Provider-supplied media variants }
+        '503': {$ref: '#/components/responses/ApiError'}
+  /api/download/reddit:
+    get:
+      tags: [Downloaders]
+      summary: Resolve Reddit post media
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Provider-supplied Reddit media }
+        '503': {$ref: '#/components/responses/ApiError'}
+  /api/download/pinterest:
+    get:
+      tags: [Downloaders]
+      summary: Resolve public Pinterest pin metadata
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Extracted public media, when exposed }
+        '503': {$ref: '#/components/responses/ApiError'}
+  /api/download/threads:
+    get:
+      tags: [Downloaders]
+      summary: Resolve accessible public Threads media
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Extracted public media, when exposed }
+        '503': {$ref: '#/components/responses/ApiError'}
+  /api/media/info:
+    get:
+      tags: [Media]
+      summary: Inspect public media URL headers and format
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: URL reachability, MIME type and size metadata }
+        '400': {$ref: '#/components/responses/ApiError'}
+  /api/media/metadata:
+    get:
+      tags: [Media]
+      summary: Probe public image/audio/video metadata
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Extracted file metadata }
+        '413': {$ref: '#/components/responses/ApiError'}
+  /api/media/thumbnail:
+    get:
+      tags: [Media]
+      summary: Generate a PNG thumbnail from supported media
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: image/png binary }
+  /api/media/validate:
+    get:
+      tags: [Media]
+      summary: Validate a public HTTP(S) URL
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: URL accepted by SSRF validation }
+        '400': {$ref: '#/components/responses/ApiError'}
+        '403': {$ref: '#/components/responses/ApiError'}
+  /api/image/info:
+    get:
+      tags: [Media]
+      summary: Read image format and dimensions
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': { description: Image metadata }
+  /api/image/compress:
+    get:
+      tags: [Media]
+      summary: Compress an image
+      parameters:
+        - {$ref: '#/components/parameters/url'}
+        - {name: format, in: query, schema: {type: string, enum: [jpeg, png, webp, avif], default: jpeg}}
+        - {name: quality, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 80}}
+      responses:
+        '200': {description: Compressed image binary}
+  /api/image/convert:
+    get:
+      tags: [Media]
+      summary: Convert image format
+      parameters:
+        - {$ref: '#/components/parameters/url'}
+        - {name: format, in: query, required: true, schema: {type: string, enum: [jpeg, png, webp, avif]}}
+      responses:
+        '200': {description: Converted image binary}
+  /api/image/resize:
+    get:
+      tags: [Media]
+      summary: Resize an image
+      parameters:
+        - {$ref: '#/components/parameters/url'}
+        - {name: width, in: query, schema: {type: integer, minimum: 1, maximum: 4096}}
+        - {name: height, in: query, schema: {type: integer, minimum: 1, maximum: 4096}}
+        - {name: fit, in: query, schema: {type: string, enum: [cover, contain, inside, outside, fill], default: inside}}
+      responses:
+        '200': {description: Resized image binary}
+  /api/image/thumbnail:
+    get:
+      tags: [Media]
+      summary: Generate square image thumbnail
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': {description: PNG thumbnail binary}
+  /api/text/base64:
+    get:
+      tags: [Text]
+      summary: Encode or decode base64
+      parameters: [{$ref: '#/components/parameters/text'}, {name: action, in: query, schema: {type: string, enum: [encode, decode], default: encode}}]
+      responses:
+        '200': {description: Base64 result}
+  /api/text/url:
+    get:
+      tags: [Text]
+      summary: Encode or decode URL component
+      parameters: [{$ref: '#/components/parameters/text'}, {name: action, in: query, schema: {type: string, enum: [encode, decode], default: encode}}]
+      responses:
+        '200': {description: URL encoding result}
+  /api/text/json:
+    get:
+      tags: [Text]
+      summary: Validate or format JSON
+      parameters: [{$ref: '#/components/parameters/text'}, {name: action, in: query, schema: {type: string, enum: [format, validate], default: format}}]
+      responses:
+        '200': {description: JSON validation or formatted result}
+  /api/text/case:
+    get:
+      tags: [Text]
+      summary: Convert text casing
+      parameters: [{$ref: '#/components/parameters/text'}, {name: type, in: query, schema: {type: string, enum: [lower, upper, title, sentence, camel, pascal, snake, kebab, constant]}}]
+      responses:
+        '200': {description: Converted string}
+  /api/text/count:
+    get:
+      tags: [Text]
+      summary: Count text statistics
+      parameters: [{$ref: '#/components/parameters/text'}]
+      responses:
+        '200': {description: Character, word, sentence and paragraph counts}
+  /api/text/hash:
+    get:
+      tags: [Text]
+      summary: Generate a cryptographic hash
+      parameters: [{$ref: '#/components/parameters/text'}, {name: algorithm, in: query, schema: {type: string, enum: [sha256, sha512, sha1, md5], default: sha256}}]
+      responses:
+        '200': {description: Hash output}
+  /api/text/uuid:
+    get:
+      tags: [Text]
+      summary: Generate UUIDs
+      responses:
+        '200': {description: One or more RFC 4122 UUIDs}
+  /api/text/password-strength:
+    get:
+      tags: [Text]
+      summary: Estimate password strength
+      parameters: [{name: password, in: query, required: true, schema: {type: string, maxLength: 512}}]
+      responses:
+        '200': {description: Entropy estimate and feedback; not a breach check}
+  /api/creative/qr:
+    get:
+      tags: [Creative]
+      summary: Generate a QR code
+      parameters: [{$ref: '#/components/parameters/text'}, {name: format, in: query, schema: {type: string, enum: [png, svg], default: png}}]
+      responses:
+        '200': {description: QR image or vector result}
+  /api/creative/palette:
+    get:
+      tags: [Creative]
+      summary: Generate a color palette
+      responses:
+        '200': {description: Deterministic palette values}
+  /api/creative/color:
+    get:
+      tags: [Creative]
+      summary: Convert color and calculate contrast
+      responses:
+        '200': {description: Color representation and contrast}
+  /api/creative/gradient-text:
+    get:
+      tags: [Creative]
+      summary: Create gradient text SVG markup
+      parameters: [{$ref: '#/components/parameters/text'}]
+      responses:
+        '200': {description: Gradient SVG}
+  /api/creative/stylish-text:
+    get:
+      tags: [Creative]
+      summary: Transform text into Unicode styles
+      parameters: [{$ref: '#/components/parameters/text'}]
+      responses:
+        '200': {description: Styled text variants}
+  /api/creative/emoji:
+    get:
+      tags: [Creative]
+      summary: Search curated emoji data
+      responses:
+        '200': {description: Matching emoji records}
+  /api/developer/ip:
+    get:
+      tags: [Developer]
+      summary: Look up public IP information
+      responses:
+        '200': {description: Provider-derived public network information}
+  /api/developer/dns:
+    get:
+      tags: [Developer]
+      summary: DNS lookup
+      parameters: [{name: domain, in: query, required: true, schema: {type: string}}, {name: type, in: query, schema: {type: string, enum: [A, AAAA, MX, TXT, NS, CNAME, SOA, CAA]}}]
+      responses:
+        '200': {description: DNS records}
+  /api/developer/http:
+    get:
+      tags: [Developer]
+      summary: Inspect public HTTP response
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': {description: Bounded response metadata}
+        '403': {$ref: '#/components/responses/ApiError'}
+  /api/developer/url-status:
+    get:
+      tags: [Developer]
+      summary: Check public URL status
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': {description: Reachability result}
+  /api/developer/metadata:
+    get:
+      tags: [Developer]
+      summary: Extract website metadata
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': {description: Public page metadata}
+  /api/developer/user-agent:
+    get:
+      tags: [Developer]
+      summary: Parse user-agent
+      responses:
+        '200': {description: User-agent components}
+  /api/developer/ssl:
+    get:
+      tags: [Developer]
+      summary: Inspect a public SSL certificate
+      parameters: [{name: host, in: query, required: true, schema: {type: string}}]
+      responses:
+        '200': {description: Certificate subject, issuer and validity}
+  /api/developer/server:
+    get:
+      tags: [Developer]
+      summary: Get non-sensitive server runtime information
+      responses:
+        '200': {description: Runtime metadata}
+  /api/developer/test:
+    get:
+      tags: [Developer]
+      summary: Test an HTTP endpoint
+      parameters: [{$ref: '#/components/parameters/url'}]
+      responses:
+        '200': {description: HTTP test result}
+  /api/ephoto/effects:
+    get:
+      tags: [Creative]
+      summary: List configured ePhoto text effects
+      responses:
+        '200': {description: Effect list}
+  /api/ephoto/text-effect/{effect}:
+    get:
+      tags: [Creative]
+      summary: Generate a text effect from the configured public provider
+      parameters: [{name: effect, in: path, required: true, schema: {type: string}}, {name: text, in: query, required: true, schema: {type: string, maxLength: 80}}]
+      responses:
+        '200': {description: Provider-supplied image URL and effect metadata}
+        '502': {$ref: '#/components/responses/ApiError'}
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: Optional; only required when API_KEY is configured by the operator.
+  parameters:
+    url:
+      name: url
+      in: query
+      required: true
+      description: Public URL, validated against SSRF and private-network access.
+      schema: {type: string, format: uri}
+    text:
+      name: text
+      in: query
+      required: true
+      schema: {type: string, maxLength: 100000}
+  responses:
+    ApiError:
+      description: Structured API error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorEnvelope'
+  schemas:
+    ErrorEnvelope:
+      type: object
+      required: [success, status, creator, error]
+      properties:
+        success: {type: boolean, const: false}
+        status: {type: integer}
+        creator: {type: string}
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: {type: string}
+            message: {type: string}
+            request_id: {type: string}

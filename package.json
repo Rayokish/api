@@ -1,30 +1,41 @@
 {
-    "name": "ghost-api",
-    "version": "1.0.0",
-    "type": "commonjs",
-    "description": "Ghost Api",
-    "main": "./index.js",
-    "scripts": {
-        "start": "pm2 start index.js --deep-monitoring --attach --name ghostapi",
-        "dev": "nodemon index.js",
-        "stop": "pm2 kill",
-        "restart": "git pull && npm stop && npm start",
-        "stash": "git stash && git stash drop"
-    },
-    "author": "Ghost",
-    "license": "MIT",
-    "dependencies": {
-        "axios": "*",
-        "cheerio": "^1.0.0-rc.12",
-        "dotenv": "*",
-        "express": "*",
-        "fs": "^0.0.1-security",
-        "gifted-api": "file:",
-        "node-fetch": "*",
-        "path": "*",
-        "pm2": "latest",
-        "os": "*",
-        "cors": "*",
-        "querystring": "*"
-    }
+  "name": "ghost-api",
+  "version": "2.0.0",
+  "private": true,
+  "description": "GHOST API — a production-grade media, utility, developer, image and creative API platform.",
+  "main": "src/server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test",
+    "test:smoke": "node scripts/smoke.js",
+    "check": "node scripts/check-syntax.js"
+  },
+  "keywords": [
+    "api",
+    "downloader",
+    "media",
+    "utilities",
+    "developer-tools",
+    "express"
+  ],
+  "author": "Ghost",
+  "license": "MIT",
+  "dependencies": {
+    "axios": "^1.22.0",
+    "cheerio": "1.2.0",
+    "cors": "2.8.5",
+    "dotenv": "16.4.7",
+    "express": "^4.22.3",
+    "express-rate-limit": "7.5.0",
+    "ffmpeg-static": "5.2.0",
+    "helmet": "8.0.0",
+    "qrcode": "1.5.4",
+    "sharp": "^0.35.6",
+    "swagger-ui-express": "5.0.1",
+    "yaml": "^2.9.1"
+  }
 }
