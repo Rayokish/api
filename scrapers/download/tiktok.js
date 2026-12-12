@@ -1,100 +1,152 @@
 
 const axios = require('axios');
 
-const API_URL = 'https://tdownv4.sl-bjs.workers.dev/';
+const API_URL = 'https://api.interapi.dev/api/v1/tiktok';
+
+// Paste your NEW regenerated InterAPI key here
+const API_KEY = 'PASTE_YOUR_NEW_API_KEY_HERE';
 
 async function tiktokDl(url) {
     if (!url) {
-        throw new Error('URL parameter is required');
+        throw new Error('TikTok URL is required');
     }
 
-    let parsed;
+    if (!API_KEY || API_KEY === 'ia_live_364fd4d83cd200cbf865adb195f01f7f8b1e0262af42bba8') {
+        throw new Error('InterAPI API key is missing');
+    }
+
+    let parsedUrl;
 
     try {
-        parsed = new URL(url);
+        parsedUrl = new URL(url);
     } catch {
         throw new Error('Invalid TikTok URL');
     }
 
-    if (
-        !['http:', 'https:'].includes(parsed.protocol) ||
-        !/(^|\.)tiktok\.com$/i.test(parsed.hostname)
-    ) {
-        throw new Error('Invalid TikTok URL');
+    const hostname = parsedUrl.hostname.toLowerCase();
+
+    const allowedHosts = [
+        'tiktok.com',
+        'www.tiktok.com',
+        'vt.tiktok.com',
+        'vm.tiktok.com'
+    ];
+
+    if (!allowedHosts.includes(hostname)) {
+        throw new Error('Only TikTok URLs are supported');
     }
 
     try {
         const response = await axios.get(API_URL, {
-            params: { down: url },
-            timeout: 60000,
+            params: { url },
             headers: {
+                'X-API-Key': API_KEY,
                 Accept: 'application/json',
-                'User-Agent': 'Mozilla/5.0'
+                'User-Agent': 'KishAPI/2.0'
             },
-            validateStatus: () => true
+            timeout: 60000
         });
 
-        if (response.status !== 200) {
-            const body = typeof response.data === 'string'
-                ? response.data.slice(0, 1000)
-                : JSON.stringify(response.data).slice(0, 1000);
+        const data = response.data;
 
-            console.error('[TikTok] Provider response:', {
-                status: response.status,
-                body
-            });
-
-            throw new Error(`TikTok provider HTTP ${response.status}`);
-        }
-
-        const result = response.data;
-
-        if (!result || typeof result !== 'object') {
-            throw new Error('Invalid provider response');
-        }
-
-        if (result.success === false || result.error) {
+        if (!data || data.status !== 'success') {
             throw new Error(
-                result.error || result.message || 'Video extraction failed'
+                data?.error ||
+                data?.message ||
+                'InterAPI extraction failed'
             );
         }
 
-        const data = result.data || result.result || result;
+        const media = Array.isArray(data.media)
+            ? data.media
+            : [];
+
+        const videos = media.filter(item =>
+            item.type === 'video' && item.url
+        );
+
+        const hdVideo = videos.find(item =>
+            String(item.quality).toUpperCase() === 'HD'
+        );
+
+        const sdVideo = videos.find(item =>
+            String(item.quality).toUpperCase() === 'SD'
+        );
 
         const videoUrl =
+            data.video_hd_url ||
+            hdVideo?.url ||
             data.video_url ||
-            data.download_url ||
-            data.play ||
-            data.url ||
-            data.video?.url;
+            sdVideo?.url ||
+            videos[0]?.url;
 
-        if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) {
-            console.error('[TikTok] Unexpected response:', JSON.stringify(result).slice(0, 1500));
-            throw new Error('No downloadable video found in provider response');
+        if (!videoUrl) {
+            throw new Error(
+                'InterAPI returned no downloadable video URL'
+            );
         }
 
-        const author = data.author;
+        const selectedVideo = hdVideo || videos[0];
 
         return {
             success: true,
-            title: data.title || data.desc || 'TikTok Video',
-            author:
-                author?.username ||
-                author?.nickname ||
-                (typeof author === 'string' ? author : 'Unknown'),
+            title: data.title || data.description || 'TikTok Video',
+            author: data.author || '',
             video_url: videoUrl,
-            download_url: videoUrl,
-            thumbnail:
-                data.thumbnail ||
-                data.cover ||
-                data.origin_cover ||
-                null,
-            video_urls: [videoUrl]
+            download_url:
+                selectedVideo?.download_url || videoUrl,
+            thumbnail: data.thumbnail || null,
+            music_url: data.music_url || null,
+            duration: data.duration_sec || null,
+            video_urls: videos.map(item => ({
+                quality: item.quality || 'Unknown',
+                url: item.url,
+                download_url: item.download_url || item.url
+            }))
         };
 
     } catch (error) {
-        console.error('[TikTok] Extraction failed:', error.message);
-        throw new Error(error.message || 'TikTok download failed');
+        const status = error.response?.status;
+        const providerError = error.response?.data;
+
+        console.error('[TikTok] InterAPI failed:', {
+            status: status || null,
+            message:
+                providerError?.error ||
+                providerError?.message ||
+                error.message
+        });
+
+        if (status === 401) {
+            throw new Error('Invalid InterAPI API key');
+        }
+
+        if (status === 402) {
+            throw new Error('InterAPI credits exhausted');
+        }
+
+        if (status === 403) {
+            throw new Error('TikTok access forbidden');
+        }
+
+        if (status === 404) {
+            throw new Error('TikTok video not found');
+        }
+
+        if (status === 429) {
+            throw new Error('InterAPI rate limit exceeded');
+        }
+
+        if (status >= 500) {
+            throw new Error('InterAPI provider temporarily unavailable');
+        }
+
+        throw new Error(
+            providerError?.error ||
+            providerError?.message ||
+            error.message ||
+            'TikTok extraction failed'
+        );
     }
 }
 
