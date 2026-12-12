@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const config = require('../config');
+const { responseCache } = require('../utils/serviceManager');
 
 const {
   twtDl,
@@ -10,185 +11,59 @@ const {
   tiktokDl
 } = require('../scrapers/download');
 
+// ✅ Small helper to wrap each route with cache + error handling
+function cachedRoute(cachePrefix, handler) {
+    return async (req, res) => {
+        const url = req.query.url;
+        if (!url) {
+            return res.status(400).json({
+                status: 400,
+                success: false,
+                creator: config.creator,
+                error: "Url parameter cannot be blank"
+            });
+        }
 
-router.get('/ytmp3', async (req, res) => {
-    const url = req.query.url;
-    if (!url) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Url parameter cannot be blank"
-        });
-    }
+        const cacheKey = `${cachePrefix}:${url}`;
 
-    try {
-        const result = await ytDl(url, 'mp3');
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message,
-        });
-    }
-});
+        // 1. Cache hit → return instantly
+        const cached = responseCache.get(cacheKey);
+        if (cached) {
+            return res.json({
+                status: 200,
+                success: true,
+                creator: config.creator,
+                cached: true,
+                result: cached
+            });
+        }
 
+        // 2. Cache miss → call scraper
+        try {
+            const result = await handler(url);
+            responseCache.set(cacheKey, result);
+            res.json({
+                status: 200,
+                success: true,
+                creator: config.creator,
+                result
+            });
+        } catch (error) {
+            res.status(500).json({
+                status: 500,
+                success: false,
+                creator: config.creator,
+                error: error.message,
+            });
+        }
+    };
+}
 
-
-router.get('/ytmp4', async (req, res) => {
-    const url = req.query.url;
-    if (!url) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Url parameter cannot be blank"
-        });
-    }
-
-    try {
-        const result = await ytDl(url, 'mp4');
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message,
-        });
-    }
-});
-
-
-router.get('/tiktok', async (req, res) => {
-    const url = req.query.url;
-    if (!url) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Url parameter cannot be blank"
-        });
-    }
-
-    try {
-        const result = await tiktokDl(url);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message,
-        });
-    }
-});
-
-
-router.get('/instagram', async (req, res) => {
-    const url = req.query.url;
-    if (!url) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Url parameter cannot be blank"
-        });
-    }
-
-    try {
-        const result = await instaDl(url);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message,
-        });
-    }
-});
-
-
-router.get('/facebook', async (req, res) => {
-    const url = req.query.url;
-    if (!url) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Url parameter cannot be blank"
-        });
-    }
-
-    try {
-        const result = await fbkDl(url);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message,
-        });
-    }
-});
-
-
-router.get('/twitter', async (req, res) => {
-    const url = req.query.url;
-    if (!url) {
-        return res.status(400).json({
-            status: 400,
-            success: false,
-            creator: config.creator,
-            error: "Url parameter cannot be blank"
-        });
-    }
-
-    try {
-        const result = await twtDl(url);
-        res.json({
-            status: 200,
-            success: true,
-            creator: config.creator,
-            result
-        });
-    } catch (error) {
-        res.status(500).json({
-            status: 500,
-            success: false,
-            creator: config.creator,
-            error: error.message,
-        });
-    }
-});
+router.get('/ytmp3', cachedRoute('ytmp3', (url) => ytDl(url, 'mp3')));
+router.get('/ytmp4', cachedRoute('ytmp4', (url) => ytDl(url, 'mp4')));
+router.get('/tiktok', cachedRoute('tiktok', tiktokDl));
+router.get('/instagram', cachedRoute('instagram', instaDl));
+router.get('/facebook', cachedRoute('facebook', fbkDl));
+router.get('/twitter', cachedRoute('twitter', twtDl));
 
 module.exports = router;
