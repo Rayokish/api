@@ -17,6 +17,9 @@
             --light: #ffffff;
             --highlight: #00ffaa;
             --sidebar-width: 280px;
+            --success: #00ff88;
+            --warning: #ffaa00;
+            --danger: #ff4444;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -36,15 +39,11 @@
 
         #particles-js {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            inset: 0;
             z-index: -1;
             background: radial-gradient(circle at center, rgba(0, 30, 20, 0.9) 0%, var(--dark) 100%);
         }
 
-        /* Sidebar */
         .sidebar {
             width: var(--sidebar-width);
             background: rgba(10, 10, 30, 0.95);
@@ -65,8 +64,7 @@
 
         .sidebar-close {
             position: absolute;
-            top: 15px;
-            right: 15px;
+            top: 15px; right: 15px;
             color: var(--light);
             font-size: 1.5rem;
             cursor: pointer;
@@ -83,21 +81,19 @@
             border-bottom: 1px solid rgba(0, 255, 136, 0.2);
         }
         .profile-img {
-            width: 50px;
-            height: 50px;
+            width: 50px; height: 50px;
             border-radius: 50%;
             border: 2px solid var(--primary);
             object-fit: cover;
             margin-right: 15px;
-            transition: all 0.3s ease;
             aspect-ratio: 1;
+            transition: all 0.3s ease;
         }
         .profile-img:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
         .profile-info h5 { margin: 0; color: var(--light); font-size: 1rem; }
         .profile-info p { margin: 0; color: rgba(255,255,255,0.6); font-size: 0.8rem; }
 
         .nav-menu { padding: 20px 0; }
-
         .nav-item {
             display: flex;
             align-items: center;
@@ -131,12 +127,7 @@
         }
         .nav-item:hover::before { transform: scaleY(1); }
 
-        .nav-submenu {
-            display: none;
-            flex-direction: column;
-            overflow: hidden;
-            transition: all 0.3s ease;
-        }
+        .nav-submenu { display: none; flex-direction: column; overflow: hidden; transition: all 0.3s ease; }
         .nav-submenu.open { display: flex; }
         .nav-submenu a {
             color: rgba(255,255,255,0.5);
@@ -166,7 +157,6 @@
         }
         .nav-dropdown-toggle.open .fa-chevron-down { transform: rotate(180deg); }
 
-        /* Main */
         .main-content {
             margin-left: 0;
             flex: 1;
@@ -176,8 +166,7 @@
         }
 
         .page-overlay {
-            position: fixed;
-            inset: 0;
+            position: fixed; inset: 0;
             background: rgba(0,0,0,0.7);
             backdrop-filter: blur(5px);
             z-index: 999;
@@ -213,10 +202,23 @@
             transition: all 0.3s ease;
         }
         .nav-logo:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0,255,136,0.5); }
-
         .page-title { font-size: 1.2rem; color: var(--light); margin: 0; display: flex; align-items: center; }
 
-        .nav-right { display: flex; align-items: center; }
+        .nav-right { display: flex; align-items: center; gap: 10px; }
+
+        .api-status-badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--primary);
+            white-space: nowrap;
+        }
+        .api-status-badge.online { color: var(--success); border-color: var(--success); }
+        .api-status-badge.degraded { color: var(--warning); border-color: var(--warning); }
+        .api-status-badge.offline { color: var(--danger); border-color: var(--danger); }
+
         .profile-dropdown { position: relative; }
         .profile-toggle {
             background: none; border: none;
@@ -250,7 +252,6 @@
         .profile-menu-item:hover { background: rgba(0,255,136,0.1); color: var(--primary); }
         .profile-menu-item i { width: 16px; text-align: center; }
 
-        /* Dashboard */
         .dashboard-section {
             background: rgba(20,20,40,0.6);
             border-radius: 15px;
@@ -269,7 +270,6 @@
         .section-title { font-size: 1.2rem; color: var(--primary); margin: 0; display: flex; align-items: center; }
         .section-title i { margin-right: 10px; }
 
-        /* Table */
         .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
         .table {
             width: 100%;
@@ -322,10 +322,7 @@
             border: 1px solid #ff0000;
             animation: blinkRed 1.5s infinite ease-in-out;
         }
-        @keyframes blinkRed {
-            0%,100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
+        @keyframes blinkRed { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
 
         .btn-success {
             background: rgba(0,200,83,0.2);
@@ -336,6 +333,13 @@
         @keyframes blinkGreen {
             0%,100% { opacity: 1; box-shadow: 0 0 0 rgba(0,200,83,0); }
             50% { opacity: 0.7; box-shadow: 0 0 10px rgba(0,200,83,0.5); }
+        }
+
+        .btn-warning {
+            background: rgba(255,170,0,0.2);
+            color: var(--warning);
+            border: 1px solid var(--warning);
+            animation: blinkRed 1.5s infinite ease-in-out;
         }
 
         .btn-primary {
@@ -360,10 +364,8 @@
 
         .status-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 
-        /* Modal */
         .modal-overlay {
-            position: fixed;
-            inset: 0;
+            position: fixed; inset: 0;
             background: rgba(0,0,0,0.8);
             backdrop-filter: blur(5px);
             display: flex;
@@ -519,7 +521,6 @@
             font-size: 0.9rem;
         }
 
-        /* Footer */
         .footer {
             text-align: center;
             padding: 25px 20px;
@@ -537,29 +538,6 @@
         }
         .footer a:hover { text-decoration: underline; filter: brightness(1.2); }
 
-        @keyframes heartbeat {
-            0%,100% { transform: scale(1); }
-            14% { transform: scale(1.3); }
-            28% { transform: scale(1); }
-            42% { transform: scale(1.3); }
-            70% { transform: scale(1); }
-        }
-        @keyframes heartColorCycle {
-            0% { color: #f472b6; }
-            16% { color: #4ade80; }
-            33% { color: #60a5fa; }
-            50% { color: #c084fc; }
-            66% { color: #ef4444; }
-            83% { color: #facc15; }
-            100% { color: #f472b6; }
-        }
-        .heart-beat {
-            display: inline-block;
-            animation: heartbeat 1.5s ease-in-out infinite, heartColorCycle 6s linear infinite;
-            font-size: 1em;
-        }
-
-        /* Music */
         .music-player { position: fixed; bottom: 20px; right: 20px; z-index: 1000; }
         .music-btn {
             background: linear-gradient(135deg, var(--primary), var(--secondary), var(--primary));
@@ -579,7 +557,6 @@
         }
         .music-btn:hover { transform: translateY(-3px) scale(1.05); box-shadow: 0 8px 20px rgba(0,255,136,0.5); }
 
-        /* Responsive */
         @media (min-width: 992px) {
             .main-content { margin-left: var(--sidebar-width); }
             .sidebar { transform: translateX(0); }
@@ -621,16 +598,36 @@
             }
             #particles-js { display: none !important; }
         }
+
+        @keyframes heartbeat {
+            0%,100% { transform: scale(1); }
+            14% { transform: scale(1.3); }
+            28% { transform: scale(1); }
+            42% { transform: scale(1.3); }
+            70% { transform: scale(1); }
+        }
+        @keyframes heartColorCycle {
+            0% { color: #f472b6; }
+            16% { color: #4ade80; }
+            33% { color: #60a5fa; }
+            50% { color: #c084fc; }
+            66% { color: #ef4444; }
+            83% { color: #facc15; }
+            100% { color: #f472b6; }
+        }
+        .heart-beat {
+            display: inline-block;
+            animation: heartbeat 1.5s ease-in-out infinite, heartColorCycle 6s linear infinite;
+            font-size: 1em;
+        }
     </style>
 </head>
 <body>
     <div id="particles-js"></div>
     <div class="page-overlay"></div>
 
-    <!-- Sidebar -->
     <div class="sidebar">
         <div class="sidebar-close">&times;</div>
-
         <div class="profile">
             <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish" class="profile-img">
             <div class="profile-info">
@@ -638,11 +635,9 @@
                 <p>Made with love 🌍</p>
             </div>
         </div>
-
         <div class="nav-menu">
             <a href="./index.html" class="nav-item">
-                <i class="fas fa-tachometer-alt"></i>
-                <span>Home</span>
+                <i class="fas fa-tachometer-alt"></i><span>Home</span>
             </a>
             <a href="../ai" class="nav-item"><i class="fas fa-robot"></i><span>AI</span></a>
             <a href="../fun" class="nav-item"><i class="fas fa-gamepad"></i><span>Fun</span></a>
@@ -674,10 +669,10 @@
                 <i class="fas fa-image"></i><span>Ephoto360</span><i class="fas fa-chevron-down"></i>
             </a>
             <div class="nav-submenu ephoto-submenu">
-                <a href="../ephoto"><i class="fas fa-th"></i> All Effects</a>
-                <a href="../ephoto#ep-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
-                <a href="../ephoto#ep-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
-                <a href="../ephoto#ep-triple-text"><i class="fas fa-chevron-right"></i> Triple Text</a>
+                <a href="./ephoto.html"><i class="fas fa-th"></i> All Effects</a>
+                <a href="./ephoto.html#ep-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
+                <a href="./ephoto.html#ep-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
+                <a href="./ephoto.html#ep-triple-text"><i class="fas fa-chevron-right"></i> Triple Text</a>
             </div>
             <a href="#" class="nav-item nav-dropdown-toggle" data-target="textpro">
                 <i class="fas fa-font"></i><span>TextPro.me</span><i class="fas fa-chevron-down"></i>
@@ -705,7 +700,6 @@
         </div>
     </div>
 
-    <!-- Main -->
     <div class="main-content">
         <div class="top-nav">
             <div class="nav-left">
@@ -714,6 +708,7 @@
                 <h2 class="page-title">KISH APIs</h2>
             </div>
             <div class="nav-right">
+                <div class="api-status-badge" id="apiStatusBadge">Checking...</div>
                 <div class="profile-dropdown">
                     <button class="profile-toggle" id="profileToggle" aria-label="Profile menu">
                         <i class="fas fa-user-circle"></i>
@@ -753,7 +748,8 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
+                                    <!-- ✅ Live status button — data-status-key matches statusMonitor name -->
+                                    <button type="button" class="btn btn-warning" data-status-key="Facebook"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="facebook" data-params='{"url":"https://www.facebook.com/reel/402579285704851?mibextid=rS40aB7S9Ucbxw6v"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
@@ -767,7 +763,7 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-success"><i class="fas fa-check-circle"></i> Active</button>
+                                    <button type="button" class="btn btn-warning" data-status-key="YouTube MP3"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="ytmp3" data-params='{"url":"https://youtu.be/qF-JLqKtr2Q?feature=shared"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
@@ -781,7 +777,7 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-success"><i class="fas fa-check-circle"></i> Active</button>
+                                    <button type="button" class="btn btn-warning" data-status-key="YouTube MP4"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="ytmp4" data-params='{"url":"https://youtu.be/wdJrTQJh1ZQ?feature=shared"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
@@ -795,7 +791,7 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
+                                    <button type="button" class="btn btn-warning" data-status-key="Instagram"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="instagram" data-params='{"url":"https://www.instagram.com/reel/C9bjQfRprHK"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
@@ -809,7 +805,7 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
+                                    <button type="button" class="btn btn-warning" data-status-key="Twitter"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="twitter" data-params='{"url":"https://twitter.com/elonmusk/status/1822355008559489216?ref_src=twsrc%5Egoogle%7Ctwcamp%5Eserp%7Ctwgr%5Etweet"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
@@ -823,7 +819,7 @@
                             <td data-label="REQUIRED">url</td>
                             <td data-label="">
                                 <div class="status-actions">
-                                    <button type="button" class="btn btn-fail"><i class="fas fa-exclamation-circle"></i> Offline</button>
+                                    <button type="button" class="btn btn-warning" data-status-key="TikTok"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
                                     <button class="btn btn-primary test-btn" data-endpoint="tiktok" data-params='{"url":"https://vm.tiktok.com/ZMrgKWmVd"}'><i class="fas fa-bolt"></i> Test</button>
                                 </div>
                             </td>
@@ -842,7 +838,6 @@
         </div>
     </div>
 
-    <!-- Music -->
     <div class="music-player">
         <audio id="backgroundMusic" autoplay loop>
             <source src="https://files.gifted.co.ke/audio/my_story.mp3" />
@@ -852,7 +847,6 @@
         </button>
     </div>
 
-    <!-- Test Modal -->
     <div class="modal-overlay" id="testModal" role="dialog" aria-modal="true" aria-labelledby="testModalTitle">
         <div class="modal-container">
             <div class="modal-header">
@@ -974,7 +968,6 @@
                 });
             });
 
-            // Profile dropdown
             const profileToggle = document.getElementById("profileToggle");
             const profileMenu = document.getElementById("profileMenu");
             if (profileToggle && profileMenu) {
@@ -1017,6 +1010,72 @@
                 toggleButton.innerHTML = '<i class="fas fa-play"></i>';
             }
         });
+
+        // ============================================================
+        // ✅ LIVE STATUS — reads /status and updates every badge
+        // ============================================================
+        const STATUS_BUTTON_CLASSES = {
+            online: 'btn btn-success',
+            offline: 'btn btn-fail',
+            unknown: 'btn btn-warning'
+        };
+        const STATUS_ICONS = {
+            online: '<i class="fas fa-check-circle"></i> Active',
+            offline: '<i class="fas fa-exclamation-circle"></i> Offline',
+            unknown: '<i class="fas fa-circle-notch fa-spin"></i> Checking...'
+        };
+
+        function setStatusButton(btn, status) {
+            const cls = STATUS_BUTTON_CLASSES[status] || STATUS_BUTTON_CLASSES.unknown;
+            const icon = STATUS_ICONS[status] || STATUS_ICONS.unknown;
+            btn.className = cls;
+            btn.innerHTML = icon;
+        }
+
+        async function refreshStatuses() {
+            const badge = document.getElementById('apiStatusBadge');
+            try {
+                const response = await fetch('/status', { cache: 'no-store' });
+                if (!response.ok) throw new Error('Bad response');
+                const data = await response.json();
+
+                const endpoints = data?.api?.endpoints || {};
+                const overall = data?.api?.status || 'down';
+
+                // Update each row's status button
+                document.querySelectorAll('[data-status-key]').forEach(btn => {
+                    const key = btn.getAttribute('data-status-key');
+                    const endpointData = endpoints[key];
+                    if (endpointData && endpointData.status) {
+                        setStatusButton(btn, endpointData.status);
+                    } else {
+                        setStatusButton(btn, 'unknown');
+                    }
+                });
+
+                // Update top badge based on overall
+                if (overall === 'active') {
+                    badge.innerHTML = '<i class="fas fa-check-circle"></i> All Online';
+                    badge.className = 'api-status-badge online';
+                } else if (overall === 'degraded') {
+                    badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';
+                    badge.className = 'api-status-badge degraded';
+                } else if (overall === 'down') {
+                    badge.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
+                    badge.className = 'api-status-badge offline';
+                } else {
+                    badge.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Checking...';
+                    badge.className = 'api-status-badge';
+                }
+            } catch (err) {
+                console.error('Status refresh failed:', err);
+                badge.innerHTML = '<i class="fas fa-times-circle"></i> Error';
+                badge.className = 'api-status-badge offline';
+                document.querySelectorAll('[data-status-key]').forEach(btn => {
+                    setStatusButton(btn, 'unknown');
+                });
+            }
+        }
 
         // Test Endpoint Modal
         const testButtons = document.querySelectorAll('.test-btn');
@@ -1084,7 +1143,6 @@
             document.body.style.top = '';
             window.scrollTo({ top: _savedScroll, behavior: 'instant' });
         }
-
         modalClose.addEventListener('click', closeModal);
         testModal.addEventListener('click', (e) => {
             if (e.target === testModal) closeModal();
@@ -1092,9 +1150,7 @@
 
         function buildApiBase() {
             const host = window.location.hostname;
-            if (host === 'localhost' || host === '127.0.0.1') {
-                return 'http://localhost:3000';
-            }
+            if (host === 'localhost' || host === '127.0.0.1') return 'http://localhost:3000';
             return `${window.location.protocol}//${window.location.host}`;
         }
 
@@ -1161,6 +1217,12 @@
 
         copyResponse.addEventListener('click', () => copyToClipboard(responseContent.textContent, copyResponse));
         copyEndpointUrl.addEventListener('click', () => copyToClipboard(endpointUrl.textContent, copyEndpointUrl));
+
+        // ============================================================
+        // INIT
+        // ============================================================
+        refreshStatuses();
+        setInterval(refreshStatuses, 30000);  // every 30s
     </script>
 </body>
 </html>
