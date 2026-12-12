@@ -3,10 +3,10 @@ const router = express.Router();
 const os = require('os');
 const fs = require('fs');
 const path = require('path');
-const statusMonitor = require('../middleware/statusMonitor'); // Add this line
+const statusMonitor = require('../middleware/statusMonitor');
 const startTime = Date.now();
 
-const UPDATE_INTERVAL = 1000; // 1 second
+const UPDATE_INTERVAL = 1000;
 const DATA_FILE = path.join(__dirname, './status.json');
 
 function formatBytes(bytes) {
@@ -30,13 +30,11 @@ function runtime(seconds) {
   const h = Math.floor((seconds % (3600 * 24)) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = Math.floor(seconds % 60);
-
   const parts = [];
   if (d > 0) parts.push(d + 'd');
   if (h > 0) parts.push(h + 'h');
   if (m > 0) parts.push(m + 'm');
   if (s > 0) parts.push(s + 's');
-
   return parts.join(' ') || '0s';
 }
 
@@ -45,7 +43,6 @@ function initializeDataFile() {
     if (!fs.existsSync(path.dirname(DATA_FILE))) {
       fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
     }
-
     const defaults = {
       serverStartTime: startTime,
       lastUpdated: Date.now(),
@@ -57,7 +54,6 @@ function initializeDataFile() {
       runtimeSeconds: 0,
       runtime: '0s'
     };
-
     if (!fs.existsSync(DATA_FILE)) {
       fs.writeFileSync(DATA_FILE, JSON.stringify(defaults, null, 2));
       return defaults;
@@ -83,7 +79,6 @@ function readStatsFile() {
 function updateStatsFile() {
   try {
     let currentStats = readStatsFile();
-
     if (!currentStats) return;
 
     const now = Date.now();
@@ -105,42 +100,41 @@ function updateStatsFile() {
 }
 
 initializeDataFile();
-
 setInterval(updateStatsFile, UPDATE_INTERVAL);
 updateStatsFile();
 
 router.get('/runtime', (req, res) => {
   const stats = readStatsFile() || {};
-  res.json({
-    runtime: stats.runtime || '0s'
-  });
+  res.json({ runtime: stats.runtime || '0s' });
 });
 
-// UPDATED status endpoint with endpoint health
+// ✅ FIXED: memory now shows USED / TOTAL, not FREE / TOTAL
 router.get('/status', (req, res) => {
   const stats = readStatsFile() || {};
-  const health = statusMonitor.getStatus(); // Get endpoint health
-  
+  const health = statusMonitor.getStatus();
+
+  const freeBytes = os.freemem();
+  const totalBytes = os.totalmem();
+  const usedBytes = totalBytes - freeBytes;
+
   res.json({
     server: {
       runtime: stats.runtime || '0s',
-      memory: `${stats.memoryUsage?.free || '0'} / ${stats.memoryUsage?.total || '0'}`,
+      memory: `${formatBytes(usedBytes)} used / ${formatBytes(totalBytes)} total`,
       totalRequests: stats.totalRequests || 0,
       lastUpdated: stats.lastUpdated ? new Date(stats.lastUpdated).toISOString() : 'Never',
       uptime: runtime(process.uptime())
     },
     api: {
-      status: health.overall, // 'active', 'degraded', or 'down'
+      status: health.overall,
       lastCheck: health.lastCheck,
-      endpoints: health.endpoints // Shows each endpoint's status
+      endpoints: health.endpoints
     }
   });
 });
 
-// New quick health check endpoint
 router.get('/health', (req, res) => {
   const health = statusMonitor.getStatus();
-  
   if (health.overall === 'active') {
     res.status(200).json({ status: 'OK' });
   } else if (health.overall === 'degraded') {
