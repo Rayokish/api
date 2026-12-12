@@ -1,0 +1,30 @@
+{
+    "name": "ghost-api",
+    "version": "1.0.0",
+    "type": "commonjs",
+    "description": "Ghost Api",
+    "main": "./index.js",
+    "scripts": {
+        "start": "pm2 start index.js --deep-monitoring --attach --name ghostapi",
+        "dev": "nodemon index.js",
+        "stop": "pm2 kill",
+        "restart": "git pull && npm stop && npm start",
+        "stash": "git stash && git stash drop"
+    },
+    "author": "Ghost",
+    "license": "MIT",
+    "dependencies": {
+        "axios": "*",
+        "cheerio": "^1.0.0-rc.12",
+        "dotenv": "*",
+        "express": "*",
+        "fs": "^0.0.1-security",
+        "gifted-api": "file:",
+        "node-fetch": "*",
+        "path": "*",
+        "pm2": "latest",
+        "os": "*",
+        "cors": "*",
+        "querystring": "*"
+    }
+}
