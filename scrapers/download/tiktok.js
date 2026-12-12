@@ -1,17 +1,15 @@
 
-const axios = require('axios');
-
 const API_URL = 'https://api.interapi.dev/api/v1/tiktok';
 
-// Paste your NEW regenerated InterAPI key here
-const API_KEY = 'PASTE_YOUR_NEW_API_KEY_HERE';
+// Use your newly regenerated API key here
+const API_KEY = 'ia_live_364fd4d83cd200cbf865adb195f01f7f8b1e0262af42bba8';
 
 async function tiktokDl(url) {
     if (!url) {
         throw new Error('TikTok URL is required');
     }
 
-    if (!API_KEY || API_KEY === 'ia_live_364fd4d83cd200cbf865adb195f01f7f8b1e0262af42bba8') {
+    if (!API_KEY || API_KEY === 'PASTE_YOUR_NEW_API_KEY_HERE') {
         throw new Error('InterAPI API key is missing');
     }
 
@@ -23,8 +21,6 @@ async function tiktokDl(url) {
         throw new Error('Invalid TikTok URL');
     }
 
-    const hostname = parsedUrl.hostname.toLowerCase();
-
     const allowedHosts = [
         'tiktok.com',
         'www.tiktok.com',
@@ -32,34 +28,41 @@ async function tiktokDl(url) {
         'vm.tiktok.com'
     ];
 
-    if (!allowedHosts.includes(hostname)) {
+    if (!allowedHosts.includes(parsedUrl.hostname.toLowerCase())) {
         throw new Error('Only TikTok URLs are supported');
     }
 
     try {
-        const response = await axios.get(API_URL, {
-            params: { url },
+        const params = new URLSearchParams({ url });
+
+        const resp = await fetch(`${API_URL}?${params}`, {
+            method: 'GET',
             headers: {
                 'X-API-Key': API_KEY,
-                Accept: 'application/json',
-                'User-Agent': 'KishAPI/2.0'
+                'Accept': 'application/json'
             },
-            timeout: 60000
+            signal: AbortSignal.timeout(60000)
         });
 
-        const data = response.data;
+        const data = await resp.json().catch(() => ({}));
 
-        if (!data || data.status !== 'success') {
+        if (!resp.ok) {
             throw new Error(
-                data?.error ||
-                data?.message ||
-                'InterAPI extraction failed'
+                data.error ||
+                data.message ||
+                `InterAPI HTTP ${resp.status}`
             );
         }
 
-        const media = Array.isArray(data.media)
-            ? data.media
-            : [];
+        if (data.status !== 'success') {
+            throw new Error(
+                data.error ||
+                data.message ||
+                'TikTok extraction failed'
+            );
+        }
+
+        const media = Array.isArray(data.media) ? data.media : [];
 
         const videos = media.filter(item =>
             item.type === 'video' && item.url
@@ -81,9 +84,7 @@ async function tiktokDl(url) {
             videos[0]?.url;
 
         if (!videoUrl) {
-            throw new Error(
-                'InterAPI returned no downloadable video URL'
-            );
+            throw new Error('No downloadable video found in InterAPI response');
         }
 
         const selectedVideo = hdVideo || videos[0];
@@ -93,8 +94,7 @@ async function tiktokDl(url) {
             title: data.title || data.description || 'TikTok Video',
             author: data.author || '',
             video_url: videoUrl,
-            download_url:
-                selectedVideo?.download_url || videoUrl,
+            download_url: selectedVideo?.download_url || videoUrl,
             thumbnail: data.thumbnail || null,
             music_url: data.music_url || null,
             duration: data.duration_sec || null,
@@ -106,47 +106,8 @@ async function tiktokDl(url) {
         };
 
     } catch (error) {
-        const status = error.response?.status;
-        const providerError = error.response?.data;
-
-        console.error('[TikTok] InterAPI failed:', {
-            status: status || null,
-            message:
-                providerError?.error ||
-                providerError?.message ||
-                error.message
-        });
-
-        if (status === 401) {
-            throw new Error('Invalid InterAPI API key');
-        }
-
-        if (status === 402) {
-            throw new Error('InterAPI credits exhausted');
-        }
-
-        if (status === 403) {
-            throw new Error('TikTok access forbidden');
-        }
-
-        if (status === 404) {
-            throw new Error('TikTok video not found');
-        }
-
-        if (status === 429) {
-            throw new Error('InterAPI rate limit exceeded');
-        }
-
-        if (status >= 500) {
-            throw new Error('InterAPI provider temporarily unavailable');
-        }
-
-        throw new Error(
-            providerError?.error ||
-            providerError?.message ||
-            error.message ||
-            'TikTok extraction failed'
-        );
+        console.error('[TikTok] Extraction failed:', error.message);
+        throw new Error(error.message || 'TikTok extraction failed');
     }
 }
 
