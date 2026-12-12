@@ -11,9 +11,14 @@ const TIMEOUT_MS = 90000;
 const MAX_BUFFER = 15 * 1024 * 1024;
 
 const IMAGE_EXTENSIONS = [
-    "jpg", "jpeg", "png", "webp", "avif"
+    "jpg",
+    "jpeg",
+    "png",
+    "webp",
+    "avif"
 ];
 
+// Validate Instagram URL.
 function validateInstagramUrl(value) {
     let parsed;
 
@@ -43,13 +48,61 @@ function validateInstagramUrl(value) {
     return parsed.toString();
 }
 
+// Safely extract JSON from yt-dlp output.
+function parseYtDlpJson(output) {
+    const text = String(output || "").trim();
+
+    if (!text) {
+        throw new Error("yt-dlp returned empty output");
+    }
+
+    // Normal JSON response.
+    try {
+        return JSON.parse(text);
+    } catch {}
+
+    // Recover JSON if non-JSON lines appear before or after it.
+    const lines = text.split(/\r?\n/);
+
+    for (const line of lines) {
+        const trimmed = line.trim();
+
+        if (!trimmed.startsWith("{")) continue;
+
+        try {
+            return JSON.parse(trimmed);
+        } catch {}
+    }
+
+    // Try the first complete JSON object in the output.
+    const start = text.indexOf("{");
+    const end = text.lastIndexOf("}");
+
+    if (start !== -1 && end > start) {
+        try {
+            return JSON.parse(text.slice(start, end + 1));
+        } catch {}
+    }
+
+    // Never log raw output because it may contain sensitive URLs.
+    console.error("[Instagram] JSON parsing failed");
+    console.error(
+        "[Instagram] Output preview:",
+        text.slice(0, 200).replace(/[\r\n]+/g, " ")
+    );
+
+    throw new Error(
+        "Instagram returned invalid JSON. Check whether Instagram returned a login or challenge page."
+    );
+}
+
+// Select the best available media format.
 function getBestFormat(item) {
     const formats = [
         ...(item.requested_formats || []),
         ...(item.formats || [])
     ];
 
-    // Best combined audio/video.
     const combined = formats
         .filter(f =>
             f.url &&
@@ -62,7 +115,6 @@ function getBestFormat(item) {
 
     if (combined.length) return combined[0];
 
-    // Video-only fallback.
     const videos = formats
         .filter(f =>
             f.url &&
@@ -75,7 +127,6 @@ function getBestFormat(item) {
 
     if (videos.length) return videos[0];
 
-    // Image fallback.
     const images = formats.filter(f =>
         f.url &&
         IMAGE_EXTENSIONS.includes(
@@ -85,7 +136,6 @@ function getBestFormat(item) {
 
     if (images.length) return images[0];
 
-    // Direct media URL.
     if (
         item.url &&
         (
@@ -99,6 +149,7 @@ function getBestFormat(item) {
     return null;
 }
 
+// Get thumbnail.
 function getThumbnail(item) {
     if (item.thumbnail) return item.thumbnail;
 
@@ -113,6 +164,7 @@ function getThumbnail(item) {
     return null;
 }
 
+// Normalize media.
 function normalizeMedia(item) {
     if (!item || typeof item !== "object") return null;
 
@@ -136,6 +188,7 @@ function normalizeMedia(item) {
     };
 }
 
+// Convert errors into readable messages.
 function getErrorMessage(error) {
     const stderr = String(error.stderr || "").trim();
     const message = `${error.message || ""}\n${stderr}`;
@@ -144,7 +197,7 @@ function getErrorMessage(error) {
         return "yt-dlp is not installed or unavailable";
     }
 
-    if (error.killed || error.code === "ETIMEDOUT") {
+    if (error.code === "ETIMEDOUT" || error.killed) {
         return "Instagram extraction timed out";
     }
 
@@ -172,20 +225,17 @@ function getErrorMessage(error) {
         return "Unsupported Instagram URL";
     }
 
-    if (/JSON|no valid JSON/i.test(message)) {
-        return "Instagram returned an invalid media response";
-    }
-
     const diagnostic = stderr
         .split("\n")
         .filter(Boolean)
-        .slice(-4)
+        .slice(-3)
         .join(" ")
-        .slice(0, 700);
+        .slice(0, 500);
 
-    return diagnostic || "Instagram extraction failed";
+    return diagnostic || error.message || "Instagram extraction failed";
 }
 
+// Main downloader.
 async function instaDl(url) {
     try {
         if (!url) {
@@ -193,7 +243,6 @@ async function instaDl(url) {
         }
 
         const validUrl = validateInstagramUrl(url);
-
         const cookiesFile = process.env.INSTAGRAM_COOKIES_FILE;
 
         console.log("[Instagram] Extraction started");
@@ -207,31 +256,27 @@ async function instaDl(url) {
 
             if (!exists) {
                 throw new Error(
-                    "Instagram cookies file not found at configured Render path."
+                    "Instagram cookies file not found. Check Render Secret Files."
                 );
             }
 
             if (!fs.statSync(cookiesFile).isFile()) {
                 throw new Error("Instagram cookies path is not a file.");
             }
-        } else {
-            console.warn("[Instagram] No cookies file configured");
         }
 
         const args = [
             "--dump-single-json",
-            "--simulate",
+            "--no-playlist",
             "--ignore-config",
             "--no-warnings",
-            "--no-check-certificates",
+            "--no-progress",
             "--socket-timeout", "25",
             "--retries", "2",
             "--extractor-retries", "2",
-            "--playlist-end", String(MAX_MEDIA_ITEMS),
-            "--no-progress"
+            "--playlist-end", String(MAX_MEDIA_ITEMS)
         ];
 
-        // Options must come before the URL.
         if (cookiesFile) {
             args.push("--cookies", cookiesFile);
         }
@@ -249,11 +294,9 @@ async function instaDl(url) {
             }
         );
 
-        let info;
+        const info = parseYtDlpJson(stdout);
 
-        try {
-            info = JSON.parse(stdout);
-        } catch {
+        if (!info || typeof info !== "object") {
             throw new Error("Instagram returned an invalid media response");
         }
 
