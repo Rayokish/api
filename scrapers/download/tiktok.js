@@ -1,4 +1,3 @@
-
 'use strict';
 
 const TikTok = require('@tobyg74/tiktok-api-dl');
@@ -118,8 +117,8 @@ function normalizeResult(response) {
 
     const username = getUsername(author);
 
+    // ✅ Removed "success: true" so it matches your other scrapers
     return {
-        success: true,
         video_url: videoUrl,
         download_url: videoUrl,
         audio_url: audioUrl,
@@ -181,11 +180,9 @@ async function tiktokDl(input) {
 
     } catch (error) {
         console.error('[TikTok] Extraction failed:', error.message);
-
-        return {
-            success: false,
-            error: error.message || 'TikTok download failed'
-        };
+        
+        // ✅ THROW the error instead of returning { success: false }
+        throw new Error(error.message || 'TikTok download failed');
     }
 }
 
