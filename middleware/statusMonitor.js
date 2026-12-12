@@ -8,10 +8,11 @@ class StatusMonitor {
         this.lastCheck = null;
     }
 
-    registerEndpoint(name, path, testUrl) {
+    registerEndpoint(name, path, testUrl, paramName = 'url') {
         this.endpoints.set(name, {
             path,
             testUrl,
+            paramName,
             status: 'unknown',
             lastCheck: null,
             responseTime: null,
@@ -25,8 +26,9 @@ class StatusMonitor {
         try {
             const start = Date.now();
 
+            const queryParam = endpoint.paramName || 'url';
             const response = await axios.get(
-                `${baseURL}${endpoint.path}?url=${encodeURIComponent(endpoint.testUrl)}`,
+                `${baseURL}${endpoint.path}?${queryParam}=${encodeURIComponent(endpoint.testUrl)}`,
                 {
                     timeout: 5000,
                     validateStatus: false
@@ -39,19 +41,20 @@ class StatusMonitor {
             let isWorking = false;
 
             if (data) {
-
-                // Standard API structure
+                // Standard { success: true, result: {...} } format
                 if (data.success === true && data.result && !data.result.error) {
                     isWorking = true;
                 }
-
-                // Direct scraper structure (TikTok etc)
+                // Direct scraper format (TikTok etc)
                 if (data.success === true && data.video_url) {
                     isWorking = true;
                 }
-
                 // Some scrapers return links directly
                 if (data.video || data.hd || data.sd) {
+                    isWorking = true;
+                }
+                // Ephoto: image_url in result
+                if (data.success === true && data.result && data.result.image_url) {
                     isWorking = true;
                 }
             }
@@ -73,38 +76,31 @@ class StatusMonitor {
             return isWorking;
 
         } catch (error) {
-
             endpoint.status = 'offline';
             endpoint.error = error.code || error.message;
             endpoint.lastCheck = new Date();
             endpoint.responseTime = null;
-
             return false;
         }
     }
 
     async checkAllEndpoints() {
-
         console.log('🔍 Running endpoint health check...');
 
         const checks = [];
-
         for (const [name, endpoint] of this.endpoints) {
             checks.push(this.checkEndpoint(name, endpoint));
         }
 
         const results = await Promise.all(checks);
-
         const workingCount = results.filter(Boolean).length;
         const totalEndpoints = this.endpoints.size;
 
         if (workingCount === 0) {
             this.overallStatus = 'down';
-        } 
-        else if (workingCount < totalEndpoints) {
+        } else if (workingCount < totalEndpoints) {
             this.overallStatus = 'degraded';
-        } 
-        else {
+        } else {
             this.overallStatus = 'active';
         }
 
@@ -116,7 +112,6 @@ class StatusMonitor {
 
     getStatus() {
         const endpoints = {};
-
         for (const [name, data] of this.endpoints) {
             endpoints[name] = {
                 status: data.status,
@@ -141,6 +136,9 @@ class StatusMonitor {
 
 const statusMonitor = new StatusMonitor();
 
+// ============================================================
+// Downloader endpoints (6)
+// ============================================================
 statusMonitor.registerEndpoint(
     'YouTube MP3',
     '/api/download/ytmp3',
@@ -177,24 +175,47 @@ statusMonitor.registerEndpoint(
     'https://x.com/premierleague/status/2028994086254842054?s=20'
 );
 
+// ============================================================
+// Ephoto360 endpoints (5) — param name is "text"
+// ============================================================
 statusMonitor.registerEndpoint(
-    'AI Chat',
-    '/api/ai/chat',
-    'Hello'
+    'Deadpool',
+    '/api/ephoto/text-effect/deadpool',
+    'KISH',
+    'text'
 );
 
 statusMonitor.registerEndpoint(
-    'AI Image',
-    '/api/ai/image',
-    'cat'
+    '3D Comic',
+    '/api/ephoto/text-effect/comic-3d',
+    'KISH',
+    'text'
 );
 
 statusMonitor.registerEndpoint(
-    'AI TTS',
-    '/api/ai/tts',
-    'Hello world'
+    'Dragon Ball',
+    '/api/ephoto/text-effect/dragon-ball',
+    'KISH',
+    'text'
 );
 
+statusMonitor.registerEndpoint(
+    'Silver 3D',
+    '/api/ephoto/text-effect/silver-3d',
+    'KISH',
+    'text'
+);
+
+statusMonitor.registerEndpoint(
+    'Colorful Neon',
+    '/api/ephoto/text-effect/colorful-neon',
+    'KISH',
+    'text'
+);
+
+// ============================================================
+// Health check schedule
+// ============================================================
 setInterval(() => {
     statusMonitor.checkAllEndpoints();
 }, 5 * 60 * 1000);
