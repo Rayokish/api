@@ -144,4 +144,40 @@ router.get('/health', (req, res) => {
   }
 });
 
+// ✅ ADDED: The missing API Key check route
+router.get('/checkapikey', (req, res) => {
+  const { apikey } = req.query;
+
+  if (!apikey) {
+    return res.status(400).json({
+      status: 400,
+      success: false,
+      creator: 'Kish',
+      error: 'API key is required'
+    });
+  }
+
+  if (apikey === 'kish') {
+    return res.json({
+      status: 200,
+      success: true,
+      creator: 'Kish',
+      result: {
+        key: 'kish',
+        plan: 'Free Tier',
+        status: 'Active',
+        limit: 'Unlimited (for now)',
+        message: 'Welcome to Kish API!'
+      }
+    });
+  }
+
+  return res.status(401).json({
+    status: 401,
+    success: false,
+    creator: 'Kish',
+    error: 'Invalid API key'
+  });
+});
+
 module.exports = router;
