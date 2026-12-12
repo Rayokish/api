@@ -55,10 +55,13 @@ if (fs.existsSync(specPath)) {
   }
 }
 app.get('/', (req, res) => {
-  const dashboard = path.join(__dirname, '..', 'public', 'dashboard', 'index.html');
+  const landing = path.join(__dirname, '..', 'public', 'landing', 'index.html');
   const legacy = path.join(__dirname, '..', 'public', 'index.html');
-  res.sendFile(fs.existsSync(dashboard) ? dashboard : legacy);
+  res.sendFile(fs.existsSync(landing) ? landing : legacy);
 });
+app.get('/home', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'home', 'index.html')));
+app.get('/changelog', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'changelog', 'index.html')));
+app.get('/contact', (req, res) => res.sendFile(path.join(__dirname, '..', 'public', 'contact', 'index.html')));
 app.use('/dashboard', express.static(path.join(__dirname, '..', 'public', 'dashboard')));
 app.use('/public', express.static(path.join(__dirname, '..', 'public')));
 app.use(notFound);

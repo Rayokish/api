@@ -96,3 +96,22 @@ test('provider registry falls back to the next provider after a transient error'
   assert.equal(result.provider, 'second');
   assert.equal(result.data.url, 'https://example.org/media.mp4');
 });
+
+test('reference-inspired website routes and scripts are served under the strict CSP', async () => {
+  for (const [route, marker] of [
+    ['/', 'API Categories'],
+    ['/home', 'API Key Authentication'],
+    ['/changelog', 'Changelog'],
+    ['/contact', 'Contact and project links'],
+    ['/dashboard/', 'Endpoint directory'],
+  ]) {
+    const response = await fetch(`${base}${route}`);
+    assert.equal(response.status, 200, route);
+    assert.match(response.headers.get('content-type'), /text\/html/);
+    assert.ok((await response.text()).includes(marker), route);
+  }
+  for (const path of ['/public/landing/app.js', '/public/home/app.js', '/public/dashboard/app.js', '/public/landing/theme.css']) {
+    const response = await fetch(`${base}${path}`);
+    assert.equal(response.status, 200, path);
+  }
+});
