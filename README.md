@@ -17,7 +17,7 @@ cp .env.example .env
 npm start
 ```
 
-The API listens on `PORT` (default `3000`). Open `/` for the live dashboard, `/docs` for Swagger UI, `/docs/openapi.yaml` for the API definition, and `/api/catalog` for endpoint discovery.
+The API listens on `PORT` (default `3000`). Open `/` for the API landing page and live service overview, `/dashboard/` for the searchable endpoint and provider console, `/docs` for Swagger UI, `/docs/openapi.yaml` for the API definition, and `/api/catalog` for endpoint discovery. The original `public/index.html` remains available at `/public/index.html`.
 
 ## Tests
 
