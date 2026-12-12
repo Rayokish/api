@@ -6,38 +6,36 @@ async function tiktokDl(url) {
             throw new Error('URL parameter is required');
         }
 
-        // Using TikWM API (reliable)
-        const response = await axios.post('https://www.tikwm.com/api/', 
-            new URLSearchParams({ url: url, hd: 1 }),
-            {
-                headers: {
-                    'Content-Type': 'application/x-www-form-urlencoded',
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-                },
-                timeout: 10000
-            }
-        );
+        // ✅ Updated TikWM API endpoint (GET request)
+        const response = await axios.get(`https://www.tikwm.com/api/?url=${encodeURIComponent(url)}&hd=1`, {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+                'Accept': 'application/json'
+            },
+            timeout: 15000
+        });
 
-        if (response.data && response.data.data) {
+        // Check if the API returned a successful status code
+        if (response.data && response.data.code === 0 && response.data.data) {
             const data = response.data.data;
+            
             return {
-                success: true,
-                video_url: data.play || data.hdplay,
+                title: data.title || "TikTok Video",
+                author: data.author?.unique_id || "Unknown",
+                video_url: data.play || data.hdplay || data.wmplay,
                 audio_url: data.music,
                 thumbnail: data.cover,
-                title: data.title,
-                username: data.author?.unique_id || 'Unknown'
+                download_url: data.play || data.hdplay || data.wmplay
             };
         }
 
-        throw new Error('Invalid response from service');
+        // If it fails, throw an error so the dashboard turns RED
+        throw new Error(response.data?.msg || 'Failed to extract TikTok media');
 
     } catch (error) {
         console.error('TikTok Error:', error.message);
-        return {
-            success: false,
-            error: error.message
-        };
+        // Throw error so routes/downloader.js catches it and returns 500
+        throw new Error(error.message || "Failed to process TikTok link");
     }
 }
 
