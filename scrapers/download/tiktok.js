@@ -1,116 +1,163 @@
 
 const axios = require('axios');
+const cheerio = require('cheerio');
 
-const API_URL = 'https://www.tikwm.com/api/';
-const BASE_URL = 'https://www.tikwm.com';
+const BASE_URL = 'https://ssstik.io';
 
-const HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'application/json, text/plain, */*',
-    'Content-Type': 'application/x-www-form-urlencoded'
-};
-
-function mediaUrl(path) {
-    if (!path) return null;
-    try {
-        return new URL(path, BASE_URL).href;
-    } catch {
-        return null;
-    }
-}
+const USER_AGENT =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 async function tiktokDl(url) {
-    if (!url || typeof url !== 'string') {
-        throw new Error('TikTok URL is required');
-    }
-
-    if (!/tiktok\.com/i.test(url)) {
-        throw new Error('Invalid TikTok URL');
-    }
-
-    let response;
-    let lastError;
-
-    // Method 1: POST
     try {
-        response = await axios.post(
-            API_URL,
+        if (!url) {
+            throw new Error('URL parameter is required');
+        }
+
+        if (!/tiktok\.com/i.test(url)) {
+            throw new Error('Invalid TikTok URL');
+        }
+
+        const client = axios.create({
+            timeout: 25000,
+            maxRedirects: 5,
+            headers: {
+                'User-Agent': USER_AGENT,
+                'Accept-Language': 'en-US,en;q=0.9'
+            }
+        });
+
+        // Step 1: Open SSSTik homepage
+        const homepage = await client.get(`${BASE_URL}/en`);
+
+        // Preserve session cookies
+        const cookies = (homepage.headers['set-cookie'] || [])
+            .map(cookie => cookie.split(';')[0])
+            .join('; ');
+
+        // Step 2: Extract dynamic token
+        const tokenMatch = homepage.data.match(
+            /tt\s*:\s*['"]([a-zA-Z0-9_-]+)['"]/
+        ) || homepage.data.match(
+            /\btt\s*=\s*['"]([a-zA-Z0-9_-]+)['"]/
+        );
+
+        if (!tokenMatch) {
+            throw new Error('SSSTik security token not found');
+        }
+
+        const token = tokenMatch[1];
+
+        // Step 3: Submit TikTok URL
+        const response = await client.post(
+            `${BASE_URL}/abc?url=dl`,
             new URLSearchParams({
-                url,
-                count: '12',
-                cursor: '0',
-                web: '1',
-                hd: '1'
-            }),
+                id: url,
+                locale: 'en',
+                tt: token
+            }).toString(),
             {
-                headers: HEADERS,
-                timeout: 20000
+                headers: {
+                    'User-Agent': USER_AGENT,
+                    'Content-Type':
+                        'application/x-www-form-urlencoded; charset=UTF-8',
+                    'Accept': '*/*',
+                    'Origin': BASE_URL,
+                    'Referer': `${BASE_URL}/en`,
+                    'Cookie': cookies,
+                    'hx-current-url': `${BASE_URL}/en`,
+                    'hx-request': 'true',
+                    'hx-target': 'target',
+                    'hx-trigger': '_gcaptcha_pt'
+                }
             }
         );
-    } catch (error) {
-        lastError = error;
 
-        // Method 2: GET fallback
-        try {
-            response = await axios.get(API_URL, {
-                params: {
-                    url,
-                    hd: '1'
-                },
-                headers: {
-                    'User-Agent': HEADERS['User-Agent'],
-                    'Accept': HEADERS.Accept
-                },
-                timeout: 20000
-            });
-        } catch (fallbackError) {
-            const status = fallbackError.response?.status;
-            const body = fallbackError.response?.data;
+        // Step 4: Parse returned HTML
+        const $ = cheerio.load(response.data);
 
-            console.error('[TikTok] Provider request failed:', {
-                status,
-                message: fallbackError.message,
-                response: typeof body === 'string'
-                    ? body.slice(0, 300)
-                    : body
-            });
+        const video_urls = [];
+
+        $('a[href]').each((i, element) => {
+            const href = $(element).attr('href');
+
+            if (!href) return;
+
+            try {
+                const media = new URL(href, BASE_URL);
+
+                const allowedHosts = [
+                    'ssstik.io',
+                    'ssscdn.io',
+                    'tikcdn.io'
+                ];
+
+                const allowed = allowedHosts.some(
+                    host =>
+                        media.hostname === host ||
+                        media.hostname.endsWith(`.${host}`)
+                );
+
+                if (
+                    allowed &&
+                    (
+                        /\.mp4(?:$|\?)/i.test(media.href) ||
+                        /download|video|ssstik/i.test(
+                            $(element).text() + ' ' + media.href
+                        )
+                    )
+                ) {
+                    if (!video_urls.includes(media.href)) {
+                        video_urls.push(media.href);
+                    }
+                }
+            } catch {
+                // Ignore malformed links
+            }
+        });
+
+        // Step 5: Extract metadata
+        const title =
+            $('h1').first().text().trim() ||
+            $('.maintext').first().text().trim() ||
+            'TikTok Video';
+
+        const thumbnail =
+            $('img[src]').first().attr('src') ||
+            null;
+
+        if (!video_urls.length) {
+            console.error(
+                '[TikTok] SSSTik returned no download links:',
+                response.status
+            );
 
             throw new Error(
-                status
-                    ? `TikWM HTTP ${status}: Provider rejected request`
-                    : `TikWM unavailable: ${fallbackError.message}`
+                'SSSTik returned no downloadable media'
             );
         }
-    }
 
-    const result = response.data;
+        return {
+            success: true,
+            title,
+            author: 'Unknown',
+            video_url: video_urls[0],
+            download_url: video_urls[0],
+            thumbnail,
+            video_urls
+        };
 
-    if (!result || result.code !== 0 || !result.data) {
-        console.error('[TikTok] Extraction failed:', result);
+    } catch (error) {
+        console.error('[TikTok] SSSTik Error:', {
+            status: error.response?.status || null,
+            message: error.message
+        });
 
         throw new Error(
-            result?.msg || 'TikTok media extraction failed'
+            error.response?.status
+                ? `SSSTik HTTP ${error.response.status}`
+                : error.message
         );
     }
-
-    const data = result.data;
-
-    const video = data.hdplay || data.play;
-
-    if (!video) {
-        throw new Error('No downloadable video found');
-    }
-
-    return {
-        success: true,
-        title: data.title || 'TikTok Video',
-        author: data.author?.unique_id || 'Unknown',
-        video_url: mediaUrl(video),
-        download_url: mediaUrl(video),
-        thumbnail: mediaUrl(data.cover),
-        music: mediaUrl(data.music),
-        video_id: data.id || null
-    };
 }
 
 module.exports = { tiktokDl };
