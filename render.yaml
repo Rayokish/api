@@ -1,11 +1,20 @@
-# Exported from Render on 2024-08-12T17:41:12Z
+# Render Blueprint — GHOST API
 services:
-- type: web
-  name: giftedapi
-  runtime: node
-  repo: https://github.com/mauricegift/gifted-api
-  plan: free
-  region: oregon
-  buildCommand: npm install
-  startCommand: npm start
-version: "3.0.1"
+  - type: web
+    name: ghost-api
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health/ready
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PUBLIC_BASE_URL
+        value: https://api.kishtech.co.ke
+      - key: DOWNLOAD_TOKEN_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://api.kishtech.co.ke
