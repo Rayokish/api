@@ -1,3 +1,61 @@
-const $=id=>document.getElementById(id);function dur(s){s=Number(s)||0;const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=Math.floor(s%60);return [d?`${d}d`:null,`${h}h`,`${m}m`,`${x}s`].filter(Boolean).join(' ')}function esc(x){return String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-async function update(){try{const r=await fetch('/status',{headers:{accept:'application/json'}});const j=await r.json();if(!r.ok||!j.success)throw Error(j.error?.message||'Status request failed');const d=j.result,s=d.server||{};$('endpoints').textContent=d.endpoint_count??'—';$('uptime').textContent=dur(s.uptime_seconds);$('memory').textContent=s.memory?`${s.memory.heap_used_mb} / ${s.memory.heap_total_mb} MB`:'—';$('requests').textContent=Number(s.totalRequests||0).toLocaleString();$('errors').textContent=`${s.totalErrors||0} server errors · process-local`;const ps=d.providers||[];$('providers').textContent=ps.length;$('serverHealth').textContent=s.status||'UNKNOWN';$('statusText').textContent=`API ${d.status||'UNKNOWN'} · server ${s.status||'UNKNOWN'}`;$('statusDot').className='dot '+String(d.status||'unknown').toLowerCase();$('updated').textContent='· '+new Date().toLocaleTimeString();$('healthTime').textContent=d.last_check?'Provider check '+new Date(d.last_check).toLocaleTimeString():'Provider checks have not completed';const cats=d.categories||[];$('sideCats').innerHTML=cats.map(c=>`<a class="cat" href="/dashboard/?category=${encodeURIComponent(c)}">◦ <span>${esc(c)}</span></a>`).join('')||'<span class="navgroup">No categories</span>'}catch(e){$('statusText').textContent='Live status unavailable';$('serverHealth').textContent='UNKNOWN';$('statusDot').className='dot offline'}}
-$('toggle').addEventListener('click',()=>$('sidebar').classList.toggle('open'));update();setInterval(update,30000);
+const $ = (id) => document.getElementById(id);
+const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+function duration(seconds) {
+  const value = Math.max(0, Number(seconds) || 0);
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  return [days && `${days}d`, `${hours}h`, `${minutes}m`].filter(Boolean).join(' ');
+}
+function categoryHref(category) {
+  return `/dashboard/?category=${encodeURIComponent(category)}`;
+}
+async function updateDashboard() {
+  try {
+    const [statusResponse, catalogResponse] = await Promise.all([
+      fetch('/status', { headers: { accept: 'application/json' } }),
+      fetch('/api/catalog', { headers: { accept: 'application/json' } }),
+    ]);
+    const [statusJson, catalogJson] = await Promise.all([statusResponse.json(), catalogResponse.json()]);
+    if (!statusResponse.ok || !statusJson.success) throw new Error(statusJson.error?.message || 'Status request failed');
+
+    const data = statusJson.result || {};
+    const server = data.server || {};
+    const endpoints = catalogJson?.success ? (catalogJson.result?.endpoints || []) : (data.endpoints || []);
+    const categories = catalogJson?.success
+      ? (catalogJson.result?.categories || [])
+      : (data.categories || [...new Set(endpoints.map((endpoint) => endpoint.category).filter(Boolean))]);
+
+    $('runtime').textContent = duration(server.uptime_seconds);
+    $('memory').textContent = server.memory?.rss_mb != null ? `${server.memory.rss_mb} MB` : 'Not reported';
+    $('totalRequests').textContent = Number(server.totalRequests || 0).toLocaleString();
+    $('endpointCount').textContent = Number(data.endpoint_count ?? endpoints.length).toLocaleString();
+    $('onlineCount').textContent = data.online_endpoints == null ? 'Unknown' : `${data.online_endpoints} / ${data.endpoint_count ?? endpoints.length}`;
+    $('providerNote').textContent = `${Number(data.online_endpoints || 0)} reported online · status can change with upstream availability`;
+    $('statusText').textContent = `API ${data.status || 'UNKNOWN'} · server ${server.status || 'UNKNOWN'}`;
+    $('statusDot').className = `dot ${String(data.status || 'unknown').toLowerCase()}`;
+    $('updated').textContent = `· updated ${new Date().toLocaleTimeString()}`;
+
+    const sidebar = categories.map((category) => `<a href="${categoryHref(category)}">◦ <span>${esc(category)}</span></a>`).join('');
+    $('sideCats').innerHTML = sidebar || '<span class="loading" style="padding:8px 28px">No categories registered</span>';
+    const cards = categories.map((category) => {
+      const count = endpoints.filter((endpoint) => endpoint.category === category).length;
+      return `<a class="category-card" href="${categoryHref(category)}"><h3>${esc(category)}</h3><p>Explore registered ${esc(category.toLowerCase())} endpoints in the GHOST API.</p><small>${count} registered endpoint${count === 1 ? '' : 's'} · Browse →</small></a>`;
+    }).join('');
+    $('categoryGrid').innerHTML = cards || '<span class="loading">No API categories are currently registered.</span>';
+  } catch (error) {
+    $('statusText').textContent = `Live status unavailable${error?.message ? ` · ${error.message}` : ''}`;
+    $('statusDot').className = 'dot offline';
+    $('runtime').textContent = $('memory').textContent = $('totalRequests').textContent = 'Unavailable';
+    $('endpointCount').textContent = $('onlineCount').textContent = 'Unknown';
+  }
+}
+const sidebar = $('sidebar');
+const overlay = $('overlay');
+function closeSidebar() { sidebar.classList.remove('open'); overlay.classList.remove('active'); }
+$('menuToggle').addEventListener('click', () => { sidebar.classList.add('open'); overlay.classList.add('active'); });
+$('closeSidebar').addEventListener('click', closeSidebar);
+overlay.addEventListener('click', closeSidebar);
+sidebar.addEventListener('click', (event) => { if (event.target.closest('a')) closeSidebar(); });
+updateDashboard();
+setInterval(updateDashboard, 30000);
