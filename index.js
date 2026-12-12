@@ -36,8 +36,23 @@ const corsOptions = {
 };
 app.use(cors(corsOptions));
 
+// Serve static files (CSS, JS, etc. from the public folder)
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ============================================================
+// ✅ CLEAN URL ROUTES (No .html extension)
+// ============================================================
+app.get('/downloader', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public/downloader'));
+});
+
+app.get('/ephoto', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public/ephoto'));
+});
+
+// ============================================================
+// API ROUTES
+// ============================================================
 const { statusEndpoints, downloaderEndpoints, ephotoEndpoints } = require('./routes');
 app.use('/', statusEndpoints);
 app.use('/api/download', downloaderEndpoints);
@@ -60,6 +75,7 @@ app.use((req, res) => {
     res.status(404).sendFile(path.join(__dirname, 'public/404/index.html'));
 });
 
+// Global Error Handler
 app.use((err, req, res, next) => {
     console.error(err.stack);
     res.status(500).json({
