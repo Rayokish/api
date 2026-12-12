@@ -17,6 +17,7 @@ const IMAGE_EXTENSIONS = [
     "avif"
 ];
 
+// Validate Instagram URLs.
 function validateInstagramUrl(value) {
     let parsed;
 
@@ -46,13 +47,14 @@ function validateInstagramUrl(value) {
     return parsed.toString();
 }
 
+// Select the best available media format.
 function getBestFormat(item) {
-    // Prefer a combined audio + video format.
     const formats = [
         ...(item.requested_formats || []),
         ...(item.formats || [])
     ];
 
+    // Prefer combined audio and video.
     const combinedFormats = formats
         .filter(format =>
             format.url &&
@@ -76,7 +78,29 @@ function getBestFormat(item) {
         return combinedFormats[0];
     }
 
-    // Handle Instagram image posts.
+    // Fallback: video-only formats.
+    const videoFormats = formats
+        .filter(format =>
+            format.url &&
+            format.vcodec &&
+            format.vcodec !== "none"
+        )
+        .sort((a, b) => {
+            const heightDifference =
+                (b.height || 0) - (a.height || 0);
+
+            if (heightDifference !== 0) {
+                return heightDifference;
+            }
+
+            return (b.tbr || 0) - (a.tbr || 0);
+        });
+
+    if (videoFormats.length) {
+        return videoFormats[0];
+    }
+
+    // Handle image formats.
     const imageFormats = formats.filter(format =>
         format.url &&
         IMAGE_EXTENSIONS.includes(
@@ -88,7 +112,7 @@ function getBestFormat(item) {
         return imageFormats[0];
     }
 
-    // Use the selected direct URL only when it is a complete format.
+    // Direct combined media URL.
     if (
         item.url &&
         item.vcodec &&
@@ -99,10 +123,21 @@ function getBestFormat(item) {
         return item;
     }
 
-    // Some image entries expose their URL directly.
+    // Direct video-only URL.
     if (
         item.url &&
-        IMAGE_EXTENSIONS.includes((item.ext || "").toLowerCase())
+        item.vcodec &&
+        item.vcodec !== "none"
+    ) {
+        return item;
+    }
+
+    // Direct image URL.
+    if (
+        item.url &&
+        IMAGE_EXTENSIONS.includes(
+            (item.ext || "").toLowerCase()
+        )
     ) {
         return item;
     }
@@ -110,13 +145,18 @@ function getBestFormat(item) {
     return null;
 }
 
+// Extract thumbnail.
 function getThumbnail(item) {
     if (item.thumbnail) {
         return item.thumbnail;
     }
 
-    if (Array.isArray(item.thumbnails) && item.thumbnails.length) {
+    if (
+        Array.isArray(item.thumbnails) &&
+        item.thumbnails.length
+    ) {
         const thumbnails = item.thumbnails.filter(t => t.url);
+
         return thumbnails.length
             ? thumbnails[thumbnails.length - 1].url
             : null;
@@ -125,6 +165,7 @@ function getThumbnail(item) {
     return null;
 }
 
+// Normalize individual media items.
 function normalizeMedia(item) {
     if (!item || typeof item !== "object") {
         return null;
@@ -154,6 +195,7 @@ function normalizeMedia(item) {
     };
 }
 
+// Convert yt-dlp errors into readable messages.
 function getErrorMessage(error) {
     const stderr = String(error.stderr || "").trim();
     const message = `${error.message || ""}\n${stderr}`;
@@ -190,7 +232,6 @@ function getErrorMessage(error) {
         return "Instagram returned an invalid media response";
     }
 
-    // Preserve useful yt-dlp diagnostics without exposing excessive output.
     const diagnostic = stderr
         .split("\n")
         .filter(Boolean)
@@ -201,6 +242,7 @@ function getErrorMessage(error) {
     return diagnostic || "Instagram extraction failed";
 }
 
+// Main Instagram downloader.
 async function instaDl(url) {
     try {
         if (!url) {
@@ -217,17 +259,18 @@ async function instaDl(url) {
             "--socket-timeout", "20",
             "--retries", "2",
             "--extractor-retries", "2",
-            "--playlist-end", String(MAX_MEDIA_ITEMS),
-            validUrl
+            "--playlist-end", String(MAX_MEDIA_ITEMS)
         ];
 
-        // Optional authentication cookies.
-        if (process.env.INSTAGRAM_COOKIES_FILE) {
-            args.push(
-                "--cookies",
-                process.env.INSTAGRAM_COOKIES_FILE
-            );
+        // Use Render Secret File when configured.
+        const cookiesFile = process.env.INSTAGRAM_COOKIES_FILE;
+
+        if (cookiesFile) {
+            args.push("--cookies", cookiesFile);
         }
+
+        // URL must come after yt-dlp options.
+        args.push(validUrl);
 
         console.log("[Instagram] Extraction started");
 
@@ -250,6 +293,7 @@ async function instaDl(url) {
             throw new Error("Instagram returned an invalid media response");
         }
 
+        // Support single posts and carousel entries.
         const entries = Array.isArray(info.entries)
             ? info.entries
             : [info];
