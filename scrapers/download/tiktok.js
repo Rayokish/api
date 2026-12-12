@@ -1,192 +1,124 @@
 
 const axios = require('axios');
-const cheerio = require('cheerio');
 
-const BASE_URL = 'https://ssstik.io';
+const API_URL = 'https://tdownv4.sl-bjs.workers.dev/';
 
 const USER_AGENT =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
 
-function extractToken(html) {
-    const patterns = [
-        /\btt\s*:\s*["']([^"']+)["']/,
-        /\btt\s*=\s*["']([^"']+)["']/,
-        /name=["']tt["']\s+value=["']([^"']+)["']/,
-        /["']tt["']\s*:\s*["']([^"']+)["']/
-    ];
+function validateTikTokUrl(url) {
+    try {
+        const parsed = new URL(url);
 
-    for (const pattern of patterns) {
-        const match = html.match(pattern);
-        if (match) return match[1];
+        const allowedHosts = [
+            'tiktok.com',
+            'www.tiktok.com',
+            'vm.tiktok.com',
+            'vt.tiktok.com'
+        ];
+
+        if (
+            !['http:', 'https:'].includes(parsed.protocol) ||
+            !allowedHosts.includes(parsed.hostname.toLowerCase())
+        ) {
+            return false;
+        }
+
+        return true;
+    } catch {
+        return false;
     }
-
-    return null;
-}
-
-function extractCookies(headers) {
-    return (headers['set-cookie'] || [])
-        .map(cookie => cookie.split(';')[0])
-        .join('; ');
 }
 
 async function tiktokDl(url) {
-    if (!url) throw new Error('URL parameter is required');
+    if (!url) {
+        throw new Error('URL parameter is required');
+    }
 
-    if (!/^https?:\/\/(?:www\.|vm\.|vt\.)?tiktok\.com\//i.test(url)) {
+    if (!validateTikTokUrl(url)) {
         throw new Error('Invalid TikTok URL');
     }
 
     try {
-        const client = axios.create({
-            timeout: 30000,
-            maxRedirects: 5,
-            validateStatus: status => status >= 200 && status < 400,
+        const response = await axios.get(API_URL, {
+            params: {
+                down: url
+            },
+            timeout: 45000,
             headers: {
                 'User-Agent': USER_AGENT,
-                'Accept-Language': 'en-US,en;q=0.9',
-                'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
-            }
+                'Accept': 'application/json'
+            },
+            maxRedirects: 5
         });
 
-        // Maintain cookies throughout the session.
-        const cookieJar = {};
+        const payload = response.data;
 
-        function saveCookies(headers) {
-            for (const cookie of headers['set-cookie'] || []) {
-                const pair = cookie.split(';')[0];
-                const index = pair.indexOf('=');
-
-                if (index > 0) {
-                    cookieJar[pair.slice(0, index)] = pair.slice(index + 1);
-                }
-            }
+        if (!payload || typeof payload !== 'object') {
+            throw new Error('Invalid response from TikTok provider');
         }
 
-        function getCookies() {
-            return Object.entries(cookieJar)
-                .map(([key, value]) => `${key}=${value}`)
-                .join('; ');
-        }
-
-        // 1. Initialize SSSTik session.
-        const homepage = await client.get(`${BASE_URL}/en`);
-
-        saveCookies(homepage.headers);
-
-        const html = String(homepage.data || '');
-
-        if (/captcha|verify you are human|access denied/i.test(html)) {
-            throw new Error('SSSTik security challenge detected');
-        }
-
-        // 2. Extract security token.
-        const token = extractToken(html);
-
-        if (!token) {
+        if (payload.success === false || payload.error) {
             throw new Error(
-                'SSSTik security token unavailable; homepage structure may have changed'
+                payload.error || 'TikTok provider could not process this video'
             );
         }
 
-        // 3. Submit TikTok URL.
-        const response = await client.post(
-            `${BASE_URL}/abc?url=dl`,
-            new URLSearchParams({
-                id: url,
-                locale: 'en',
-                tt: token
-            }).toString(),
-            {
-                headers: {
-                    'User-Agent': USER_AGENT,
-                    'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
-                    'Accept': '*/*',
-                    'Origin': BASE_URL,
-                    'Referer': `${BASE_URL}/en`,
-                    'Cookie': getCookies(),
-                    'hx-current-url': `${BASE_URL}/en`,
-                    'hx-request': 'true',
-                    'hx-target': 'target',
-                    'hx-trigger': '_gcaptcha_pt'
-                }
-            }
-        );
+        const data = payload.data || payload.result || payload;
 
-        saveCookies(response.headers);
+        const videoUrl =
+            data.download_url ||
+            data.video_url ||
+            data.play ||
+            data.url ||
+            data.video?.url;
 
-        // 4. Parse response.
-        const $ = cheerio.load(response.data);
-
-        const video_urls = [];
-
-        $('a[href]').each((i, element) => {
-            const href = $(element).attr('href');
-            if (!href) return;
-
-            try {
-                const media = new URL(href, BASE_URL);
-
-                const allowedHosts = [
-                    'ssstik.io',
-                    'ssscdn.io',
-                    'tikcdn.io'
-                ];
-
-                const allowed = allowedHosts.some(host =>
-                    media.hostname === host ||
-                    media.hostname.endsWith(`.${host}`)
-                );
-
-                if (
-                    allowed &&
-                    (
-                        /\.mp4(?:$|\?)/i.test(media.href) ||
-                        /download|video/i.test(
-                            $(element).text() + ' ' + media.href
-                        )
-                    )
-                ) {
-                    if (!video_urls.includes(media.href)) {
-                        video_urls.push(media.href);
-                    }
-                }
-            } catch {
-                // Ignore invalid links.
-            }
-        });
-
-        const title =
-            $('h1').first().text().trim() ||
-            $('.maintext').first().text().trim() ||
-            'TikTok Video';
-
-        const thumbnail =
-            $('img[src]').first().attr('src') || null;
-
-        if (!video_urls.length) {
-            throw new Error('SSSTik returned no downloadable media');
+        if (
+            !videoUrl ||
+            typeof videoUrl !== 'string' ||
+            !/^https?:\/\//i.test(videoUrl)
+        ) {
+            throw new Error('Provider returned no valid download URL');
         }
+
+        const videoUrls = [
+            ...new Set([
+                videoUrl,
+                ...(Array.isArray(data.video_urls) ? data.video_urls : [])
+            ].filter(item => typeof item === 'string' && /^https?:\/\//i.test(item)))
+        ];
 
         return {
             success: true,
-            title,
-            author: 'Unknown',
-            video_url: video_urls[0],
-            download_url: video_urls[0],
-            thumbnail,
-            video_urls
+            title: data.title || data.desc || 'TikTok Video',
+            author:
+                data.author?.username ||
+                data.author?.nickname ||
+                data.author ||
+                'Unknown',
+            video_url: videoUrl,
+            download_url: videoUrl,
+            thumbnail:
+                data.cover ||
+                data.thumbnail ||
+                data.origin_cover ||
+                data.author?.avatar ||
+                null,
+            video_urls: videoUrls
         };
 
     } catch (error) {
-        console.error('[TikTok] Scraper failed:', {
-            status: error.response?.status || null,
-            message: error.message
-        });
+        const message =
+            error.response?.data?.error ||
+            error.response?.data?.message ||
+            error.message;
+
+        console.error('[TikTok] Download failed:', message);
 
         throw new Error(
             error.response?.status
-                ? `SSSTik HTTP ${error.response.status}`
-                : error.message
+                ? `TikTok provider HTTP ${error.response.status}`
+                : message
         );
     }
 }
