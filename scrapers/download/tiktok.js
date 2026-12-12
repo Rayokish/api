@@ -1,132 +1,106 @@
 
-const API_URL = 'https://api.interapi.dev/api/v1/tiktok';
+const axios = require('axios');
 
-// Put your regenerated InterAPI key here
-const API_KEY = 'ia_live_364fd4d83cd200cbf865adb195f01f7f8b1e0262af42bba8';
+const API_URL = 'https://www.tikwm.com/api/';
 
 async function tiktokDl(url) {
-    if (!url) {
-        throw new Error('TikTok URL is required');
-    }
-
-    if (!API_KEY || API_KEY === 'PASTE_YOUR_NEW_API_KEY_HERE') {
-        throw new Error('InterAPI API key is missing');
-    }
-
-    let parsedUrl;
-
     try {
-        parsedUrl = new URL(url);
-    } catch {
-        throw new Error('Invalid TikTok URL');
-    }
+        if (!url || typeof url !== 'string') {
+            throw new Error('URL parameter is required');
+        }
 
-    const allowedHosts = [
-        'tiktok.com',
-        'www.tiktok.com',
-        'vt.tiktok.com',
-        'vm.tiktok.com'
-    ];
-
-    if (!allowedHosts.includes(parsedUrl.hostname.toLowerCase())) {
-        throw new Error('Only TikTok URLs are supported');
-    }
-
-    try {
-        const params = new URLSearchParams({ url });
-
-        const resp = await fetch(`${API_URL}?${params.toString()}`, {
-            method: 'GET',
-            headers: {
-                'X-API-Key': API_KEY,
-                'Accept': 'application/json',
-                'User-Agent': 'KishAPI/2.0'
-            },
-            signal: AbortSignal.timeout(60000)
-        });
-
-        const responseText = await resp.text();
-
-        let data;
+        // Validate TikTok URL
+        let parsedUrl;
 
         try {
-            data = JSON.parse(responseText);
+            parsedUrl = new URL(url.trim());
         } catch {
-            data = { error: responseText };
+            throw new Error('Invalid TikTok URL');
         }
 
-        if (!resp.ok) {
-            console.error('[TikTok] InterAPI error:', {
-                status: resp.status,
-                body: data
-            });
+        const allowedHosts = [
+            'tiktok.com',
+            'www.tiktok.com',
+            'm.tiktok.com',
+            'vm.tiktok.com',
+            'vt.tiktok.com'
+        ];
 
+        if (!allowedHosts.includes(parsedUrl.hostname.toLowerCase())) {
+            throw new Error('Only TikTok URLs are supported');
+        }
+
+        // Prepare TikWM request
+        const params = new URLSearchParams({
+            url: url.trim(),
+            hd: '1'
+        });
+
+        const response = await axios.post(
+            API_URL,
+            params.toString(),
+            {
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                    'Accept': 'application/json',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+                    'Referer': 'https://www.tikwm.com/'
+                },
+                timeout: 30000
+            }
+        );
+
+        const result = response.data;
+
+        // Check TikWM response
+        if (!result || result.code !== 0 || !result.data) {
             throw new Error(
-                data.error ||
-                data.message ||
-                `InterAPI HTTP ${resp.status}`
+                result?.msg ||
+                result?.message ||
+                'TikWM could not extract this video'
             );
         }
 
-        if (data.status !== 'success') {
-            console.error('[TikTok] Extraction response:', data);
+        const data = result.data;
 
-            throw new Error(
-                data.error ||
-                data.message ||
-                'InterAPI extraction failed'
-            );
-        }
-
-        const media = Array.isArray(data.media)
-            ? data.media
-            : [];
-
-        const videos = media.filter(item =>
-            item.type === 'video' && item.url
-        );
-
-        const hdVideo = videos.find(item =>
-            String(item.quality).toUpperCase() === 'HD'
-        );
-
-        const sdVideo = videos.find(item =>
-            String(item.quality).toUpperCase() === 'SD'
-        );
-
-        const videoUrl =
-            data.video_hd_url ||
-            hdVideo?.url ||
-            data.video_url ||
-            sdVideo?.url ||
-            videos[0]?.url;
+        // Get video URLs
+        const videoUrl = data.hdplay || data.play;
 
         if (!videoUrl) {
-            console.error('[TikTok] No video URL in response:', data);
-            throw new Error('No downloadable video found in InterAPI response');
+            throw new Error('No downloadable video found');
         }
-
-        const selectedVideo = hdVideo || videos[0];
 
         return {
             success: true,
-            title: data.title || data.description || 'TikTok Video',
-            author: data.author || '',
             video_url: videoUrl,
-            download_url: selectedVideo?.download_url || videoUrl,
-            thumbnail: data.thumbnail || null,
-            music_url: data.music_url || null,
-            duration: data.duration_sec || null,
-            video_urls: videos.map(item => ({
-                quality: item.quality || 'Unknown',
-                url: item.url,
-                download_url: item.download_url || item.url
-            }))
+            download_url: videoUrl,
+            audio_url: data.music || null,
+            thumbnail: data.cover || data.origin_cover || null,
+            title: data.title || 'TikTok Video',
+            username: data.author?.unique_id || 'Unknown',
+            author: data.author?.nickname || data.author?.unique_id || 'Unknown',
+            duration: data.duration || 0,
+            video_id: data.id || data.video_id || null,
+            video_urls: {
+                hd: data.hdplay || null,
+                sd: data.play || null,
+                watermark: data.wmplay || null
+            }
         };
 
     } catch (error) {
-        console.error('[TikTok] Extraction failed:', error.message);
-        throw new Error(error.message || 'TikTok extraction failed');
+        const message =
+            error.response?.data?.msg ||
+            error.response?.data?.message ||
+            error.message ||
+            'TikTok download failed';
+
+        console.error('[TikTok] Error:', message);
+
+        return {
+            success: false,
+            error: message
+        };
     }
 }
 
