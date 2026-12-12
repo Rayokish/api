@@ -1,23 +1,19 @@
 
 const { execFile } = require("child_process");
 const { promisify } = require("util");
+const fs = require("fs");
 
 const execFileAsync = promisify(execFile);
 
 const YTDLP_PATH = process.env.YTDLP_PATH || "yt-dlp";
 const MAX_MEDIA_ITEMS = 20;
-const TIMEOUT_MS = 60000;
+const TIMEOUT_MS = 90000;
 const MAX_BUFFER = 15 * 1024 * 1024;
 
 const IMAGE_EXTENSIONS = [
-    "jpg",
-    "jpeg",
-    "png",
-    "webp",
-    "avif"
+    "jpg", "jpeg", "png", "webp", "avif"
 ];
 
-// Validate Instagram URLs.
 function validateInstagramUrl(value) {
     let parsed;
 
@@ -47,96 +43,54 @@ function validateInstagramUrl(value) {
     return parsed.toString();
 }
 
-// Select the best available media format.
 function getBestFormat(item) {
     const formats = [
         ...(item.requested_formats || []),
         ...(item.formats || [])
     ];
 
-    // Prefer combined audio and video.
-    const combinedFormats = formats
-        .filter(format =>
-            format.url &&
-            format.vcodec &&
-            format.vcodec !== "none" &&
-            format.acodec &&
-            format.acodec !== "none"
+    // Best combined audio/video.
+    const combined = formats
+        .filter(f =>
+            f.url &&
+            f.vcodec && f.vcodec !== "none" &&
+            f.acodec && f.acodec !== "none"
         )
-        .sort((a, b) => {
-            const heightDifference =
-                (b.height || 0) - (a.height || 0);
+        .sort((a, b) =>
+            (b.height || 0) - (a.height || 0)
+        );
 
-            if (heightDifference !== 0) {
-                return heightDifference;
-            }
+    if (combined.length) return combined[0];
 
-            return (b.tbr || 0) - (a.tbr || 0);
-        });
-
-    if (combinedFormats.length) {
-        return combinedFormats[0];
-    }
-
-    // Fallback: video-only formats.
-    const videoFormats = formats
-        .filter(format =>
-            format.url &&
-            format.vcodec &&
-            format.vcodec !== "none"
+    // Video-only fallback.
+    const videos = formats
+        .filter(f =>
+            f.url &&
+            f.vcodec &&
+            f.vcodec !== "none"
         )
-        .sort((a, b) => {
-            const heightDifference =
-                (b.height || 0) - (a.height || 0);
+        .sort((a, b) =>
+            (b.height || 0) - (a.height || 0)
+        );
 
-            if (heightDifference !== 0) {
-                return heightDifference;
-            }
+    if (videos.length) return videos[0];
 
-            return (b.tbr || 0) - (a.tbr || 0);
-        });
-
-    if (videoFormats.length) {
-        return videoFormats[0];
-    }
-
-    // Handle image formats.
-    const imageFormats = formats.filter(format =>
-        format.url &&
+    // Image fallback.
+    const images = formats.filter(f =>
+        f.url &&
         IMAGE_EXTENSIONS.includes(
-            (format.ext || "").toLowerCase()
+            (f.ext || "").toLowerCase()
         )
     );
 
-    if (imageFormats.length) {
-        return imageFormats[0];
-    }
+    if (images.length) return images[0];
 
-    // Direct combined media URL.
+    // Direct media URL.
     if (
         item.url &&
-        item.vcodec &&
-        item.vcodec !== "none" &&
-        item.acodec &&
-        item.acodec !== "none"
-    ) {
-        return item;
-    }
-
-    // Direct video-only URL.
-    if (
-        item.url &&
-        item.vcodec &&
-        item.vcodec !== "none"
-    ) {
-        return item;
-    }
-
-    // Direct image URL.
-    if (
-        item.url &&
-        IMAGE_EXTENSIONS.includes(
-            (item.ext || "").toLowerCase()
+        (
+            (item.vcodec && item.vcodec !== "none") ||
+            IMAGE_EXTENSIONS.includes((item.ext || "").toLowerCase())
         )
     ) {
         return item;
@@ -145,48 +99,35 @@ function getBestFormat(item) {
     return null;
 }
 
-// Extract thumbnail.
 function getThumbnail(item) {
-    if (item.thumbnail) {
-        return item.thumbnail;
-    }
+    if (item.thumbnail) return item.thumbnail;
 
-    if (
-        Array.isArray(item.thumbnails) &&
-        item.thumbnails.length
-    ) {
-        const thumbnails = item.thumbnails.filter(t => t.url);
+    if (Array.isArray(item.thumbnails)) {
+        const available = item.thumbnails.filter(t => t.url);
 
-        return thumbnails.length
-            ? thumbnails[thumbnails.length - 1].url
-            : null;
+        if (available.length) {
+            return available[available.length - 1].url;
+        }
     }
 
     return null;
 }
 
-// Normalize individual media items.
 function normalizeMedia(item) {
-    if (!item || typeof item !== "object") {
-        return null;
-    }
+    if (!item || typeof item !== "object") return null;
 
     const format = getBestFormat(item);
 
-    if (!format?.url) {
-        return null;
-    }
+    if (!format || !format.url) return null;
 
     const extension = (
-        format.ext ||
-        item.ext ||
-        ""
+        format.ext || item.ext || ""
     ).toLowerCase();
 
-    const isImage = IMAGE_EXTENSIONS.includes(extension);
-
     return {
-        type: isImage ? "image" : "video",
+        type: IMAGE_EXTENSIONS.includes(extension)
+            ? "image"
+            : "video",
         url: format.url,
         thumbnail: getThumbnail(item),
         width: format.width || item.width || null,
@@ -195,7 +136,6 @@ function normalizeMedia(item) {
     };
 }
 
-// Convert yt-dlp errors into readable messages.
 function getErrorMessage(error) {
     const stderr = String(error.stderr || "").trim();
     const message = `${error.message || ""}\n${stderr}`;
@@ -208,24 +148,28 @@ function getErrorMessage(error) {
         return "Instagram extraction timed out";
     }
 
-    if (/empty media response|login required|cookies|authentication/i.test(message)) {
-        return "Instagram requires authentication or restricted this media. Configure a valid Instagram cookies file.";
-    }
-
-    if (/private|not available|does not exist|unavailable/i.test(message)) {
-        return "Instagram media is private, unavailable, or inaccessible.";
-    }
-
-    if (/Unsupported URL/i.test(message)) {
-        return "Unsupported Instagram URL";
-    }
-
     if (/429|too many requests/i.test(message)) {
         return "Instagram rate limit reached. Try again later.";
     }
 
     if (/403|forbidden/i.test(message)) {
-        return "Instagram blocked the extraction request.";
+        return "Instagram returned HTTP 403. Access was blocked.";
+    }
+
+    if (/login required|authentication required|challenge_required|checkpoint_required/i.test(message)) {
+        return "Instagram requires authentication or account verification.";
+    }
+
+    if (/cookies.*(not found|unable to load|invalid)|failed to load cookies/i.test(message)) {
+        return "Instagram cookies file could not be loaded. Check your Render Secret File.";
+    }
+
+    if (/private|not available|does not exist|unavailable/i.test(message)) {
+        return "Instagram media is private or unavailable.";
+    }
+
+    if (/unsupported URL/i.test(message)) {
+        return "Unsupported Instagram URL";
     }
 
     if (/JSON|no valid JSON/i.test(message)) {
@@ -235,14 +179,13 @@ function getErrorMessage(error) {
     const diagnostic = stderr
         .split("\n")
         .filter(Boolean)
-        .slice(-3)
+        .slice(-4)
         .join(" ")
-        .slice(0, 500);
+        .slice(0, 700);
 
     return diagnostic || "Instagram extraction failed";
 }
 
-// Main Instagram downloader.
 async function instaDl(url) {
     try {
         if (!url) {
@@ -251,28 +194,49 @@ async function instaDl(url) {
 
         const validUrl = validateInstagramUrl(url);
 
+        const cookiesFile = process.env.INSTAGRAM_COOKIES_FILE;
+
+        console.log("[Instagram] Extraction started");
+        console.log("[Instagram] yt-dlp:", YTDLP_PATH);
+        console.log("[Instagram] Cookies configured:", Boolean(cookiesFile));
+
+        if (cookiesFile) {
+            const exists = fs.existsSync(cookiesFile);
+
+            console.log("[Instagram] Cookies file exists:", exists);
+
+            if (!exists) {
+                throw new Error(
+                    "Instagram cookies file not found at configured Render path."
+                );
+            }
+
+            if (!fs.statSync(cookiesFile).isFile()) {
+                throw new Error("Instagram cookies path is not a file.");
+            }
+        } else {
+            console.warn("[Instagram] No cookies file configured");
+        }
+
         const args = [
             "--dump-single-json",
             "--simulate",
             "--ignore-config",
             "--no-warnings",
-            "--socket-timeout", "20",
+            "--no-check-certificates",
+            "--socket-timeout", "25",
             "--retries", "2",
             "--extractor-retries", "2",
-            "--playlist-end", String(MAX_MEDIA_ITEMS)
+            "--playlist-end", String(MAX_MEDIA_ITEMS),
+            "--no-progress"
         ];
 
-        // Use Render Secret File when configured.
-        const cookiesFile = process.env.INSTAGRAM_COOKIES_FILE;
-
+        // Options must come before the URL.
         if (cookiesFile) {
             args.push("--cookies", cookiesFile);
         }
 
-        // URL must come after yt-dlp options.
         args.push(validUrl);
-
-        console.log("[Instagram] Extraction started");
 
         const { stdout } = await execFileAsync(
             YTDLP_PATH,
@@ -293,7 +257,6 @@ async function instaDl(url) {
             throw new Error("Instagram returned an invalid media response");
         }
 
-        // Support single posts and carousel entries.
         const entries = Array.isArray(info.entries)
             ? info.entries
             : [info];
