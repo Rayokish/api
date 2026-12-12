@@ -9,11 +9,12 @@ async function tiktokDl(url) {
             throw new Error('URL parameter is required');
         }
 
-        // Validate TikTok URL
+        url = url.trim();
+
         let parsedUrl;
 
         try {
-            parsedUrl = new URL(url.trim());
+            parsedUrl = new URL(url);
         } catch {
             throw new Error('Invalid TikTok URL');
         }
@@ -30,9 +31,8 @@ async function tiktokDl(url) {
             throw new Error('Only TikTok URLs are supported');
         }
 
-        // Prepare TikWM request
         const params = new URLSearchParams({
-            url: url.trim(),
+            url,
             hd: '1'
         });
 
@@ -43,27 +43,42 @@ async function tiktokDl(url) {
                 headers: {
                     'Content-Type': 'application/x-www-form-urlencoded',
                     'Accept': 'application/json',
-                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+                    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
                     'Referer': 'https://www.tikwm.com/'
                 },
-                timeout: 30000
+                timeout: 30000,
+                validateStatus: () => true
             }
         );
 
+        // Capture provider errors without hiding the response
+        if (response.status < 200 || response.status >= 300) {
+            console.error('[TikTok] TikWM HTTP error:', {
+                status: response.status,
+                body: response.data || null
+            });
+
+            throw new Error(
+                response.data?.msg ||
+                response.data?.message ||
+                `TikWM HTTP ${response.status}`
+            );
+        }
+
         const result = response.data;
 
-        // Check TikWM response
         if (!result || result.code !== 0 || !result.data) {
+            console.error('[TikTok] Invalid provider response:', result);
+
             throw new Error(
                 result?.msg ||
                 result?.message ||
-                'TikWM could not extract this video'
+                'TikWM returned an invalid response'
             );
         }
 
         const data = result.data;
 
-        // Get video URLs
         const videoUrl = data.hdplay || data.play;
 
         if (!videoUrl) {
@@ -89,17 +104,15 @@ async function tiktokDl(url) {
         };
 
     } catch (error) {
-        const message =
-            error.response?.data?.msg ||
-            error.response?.data?.message ||
-            error.message ||
-            'TikTok download failed';
-
-        console.error('[TikTok] Error:', message);
+        console.error('[TikTok] Extraction failed:', {
+            status: error.response?.status || null,
+            response: error.response?.data || null,
+            message: error.message
+        });
 
         return {
             success: false,
-            error: message
+            error: error.message || 'TikTok download failed'
         };
     }
 }
