@@ -6,8 +6,8 @@ async function instaDl(url) {
             throw new Error('URL parameter is required');
         }
 
-        // Using indown.io API
-        const response = await axios.get(`https://indown.io/api`, {
+        // ✅ Using indown.io (en6 endpoint)
+        const response = await axios.get(`https://indown.io/en6`, {
             params: { link: url },
             headers: {
                 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
@@ -18,10 +18,10 @@ async function instaDl(url) {
         if (response.data && response.data.data) {
             const data = response.data.data;
             return {
-                success: true,
+                title: data.title || 'Instagram Media',
                 video_url: data.video || data.url,
-                thumbnail: data.thumbnail,
-                title: data.title || 'Instagram Media'
+                download_url: data.video || data.url,
+                thumbnail: data.thumbnail
             };
         }
 
@@ -29,10 +29,8 @@ async function instaDl(url) {
 
     } catch (error) {
         console.error('Instagram Error:', error.message);
-        return {
-            success: false,
-            error: error.message
-        };
+        // ✅ Throw error so the dashboard correctly marks it as OFFLINE
+        throw new Error(error.message || 'Failed to process Instagram link');
     }
 }
 
