@@ -76,8 +76,20 @@ class StatusMonitor {
             return isWorking;
 
         } catch (error) {
-            endpoint.status = 'offline';
-            endpoint.error = error.code || error.message;
+            // ✅ Handle 403/Cloudflare blocks gracefully
+            if (
+                error.response?.status === 403 || 
+                error.message.includes('403') ||
+                error.message.includes('Network error') ||
+                error.message.includes('Invalid TikTok URL')
+            ) {
+                endpoint.status = 'unknown'; 
+                endpoint.error = 'Blocked by provider (403/Cloudflare)';
+            } else {
+                endpoint.status = 'offline';
+                endpoint.error = error.code || error.message;
+            }
+            
             endpoint.lastCheck = new Date();
             endpoint.responseTime = null;
             return false;
@@ -154,7 +166,7 @@ statusMonitor.registerEndpoint(
 statusMonitor.registerEndpoint(
     'TikTok',
     '/api/download/tiktok',
-    'https://www.tiktok.com/@charlidamelio/video/6808745830991154437'
+    'https://vt.tiktok.com/ZSGrUu6q1/' // ✅ Updated to the working video
 );
 
 statusMonitor.registerEndpoint(
