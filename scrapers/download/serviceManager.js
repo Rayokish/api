@@ -1,7 +1,13 @@
 const axios = require('axios');
 const NodeCache = require('node-cache');
 
-const responseCache = new NodeCache({ stdTTL: 1800 });
+// ✅ Shorter TTL (5 min) — downloader URLs expire fast
+// ✅ useClones: false — faster reads (safe since we only read cached JSON)
+const responseCache = new NodeCache({
+    stdTTL: 300,
+    checkperiod: 60,
+    useClones: false
+});
 
 class ServiceManager {
     constructor() {
@@ -19,7 +25,7 @@ class ServiceManager {
                 avgResponseTime: 0
             });
         }
-        
+
         this.services.get(platform).push({
             ...service,
             working: true,
@@ -30,22 +36,34 @@ class ServiceManager {
 
     getWorkingServices(platform) {
         const services = this.services.get(platform) || [];
-        return services.filter(s => s.working)
+        return services
+            .filter(s => s.working)
             .sort((a, b) => a.failCount - b.failCount);
     }
 
     markFailed(platform, serviceName) {
         const services = this.services.get(platform);
         const service = services?.find(s => s.name === serviceName);
-        
+
         if (service) {
             service.failCount++;
             service.lastFail = Date.now();
-            
+
             if (service.failCount >= 3) {
                 service.working = false;
                 console.log(`⚠️ ${platform} - ${serviceName} marked as DEAD`);
-                
+
+                // ✅ Clear cached responses for this platform so users don't get stale data
+                try {
+                    for (const key of responseCache.keys()) {
+                        if (typeof key === 'string' && key.startsWith(platform)) {
+                            responseCache.del(key);
+                        }
+                    }
+                } catch (e) {
+                    // ignore cache clearing errors
+                }
+
                 setTimeout(() => {
                     service.working = true;
                     service.failCount = 0;
@@ -58,7 +76,7 @@ class ServiceManager {
     markWorking(platform, serviceName) {
         const services = this.services.get(platform);
         const service = services?.find(s => s.name === serviceName);
-        
+
         if (service) {
             service.working = true;
             service.failCount = 0;
@@ -74,7 +92,8 @@ class ServiceManager {
             } else {
                 stats.failed++;
             }
-            stats.avgResponseTime = (stats.avgResponseTime * (stats.total - 1) + responseTime) / stats.total;
+            stats.avgResponseTime =
+                (stats.avgResponseTime * (stats.total - 1) + responseTime) / stats.total;
         }
     }
 
@@ -83,7 +102,10 @@ class ServiceManager {
         for (const [platform, stats] of this.stats) {
             result[platform] = {
                 ...stats,
-                health: stats.total > 0 ? (stats.success / stats.total * 100).toFixed(2) + '%' : '0%',
+                health:
+                    stats.total > 0
+                        ? ((stats.success / stats.total) * 100).toFixed(2) + '%'
+                        : '0%',
                 services: this.services.get(platform).map(s => ({
                     name: s.name,
                     working: s.working,
