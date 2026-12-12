@@ -3,123 +3,98 @@ const axios = require('axios');
 
 const API_URL = 'https://tdownv4.sl-bjs.workers.dev/';
 
-const USER_AGENT =
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36';
-
-function validateTikTokUrl(url) {
-    try {
-        const parsed = new URL(url);
-
-        const allowedHosts = [
-            'tiktok.com',
-            'www.tiktok.com',
-            'vm.tiktok.com',
-            'vt.tiktok.com'
-        ];
-
-        if (
-            !['http:', 'https:'].includes(parsed.protocol) ||
-            !allowedHosts.includes(parsed.hostname.toLowerCase())
-        ) {
-            return false;
-        }
-
-        return true;
-    } catch {
-        return false;
-    }
-}
-
 async function tiktokDl(url) {
     if (!url) {
         throw new Error('URL parameter is required');
     }
 
-    if (!validateTikTokUrl(url)) {
+    let parsed;
+
+    try {
+        parsed = new URL(url);
+    } catch {
+        throw new Error('Invalid TikTok URL');
+    }
+
+    if (
+        !['http:', 'https:'].includes(parsed.protocol) ||
+        !/(^|\.)tiktok\.com$/i.test(parsed.hostname)
+    ) {
         throw new Error('Invalid TikTok URL');
     }
 
     try {
         const response = await axios.get(API_URL, {
-            params: {
-                down: url
-            },
-            timeout: 45000,
+            params: { down: url },
+            timeout: 60000,
             headers: {
-                'User-Agent': USER_AGENT,
-                'Accept': 'application/json'
+                Accept: 'application/json',
+                'User-Agent': 'Mozilla/5.0'
             },
-            maxRedirects: 5
+            validateStatus: () => true
         });
 
-        const payload = response.data;
+        if (response.status !== 200) {
+            const body = typeof response.data === 'string'
+                ? response.data.slice(0, 1000)
+                : JSON.stringify(response.data).slice(0, 1000);
 
-        if (!payload || typeof payload !== 'object') {
-            throw new Error('Invalid response from TikTok provider');
+            console.error('[TikTok] Provider response:', {
+                status: response.status,
+                body
+            });
+
+            throw new Error(`TikTok provider HTTP ${response.status}`);
         }
 
-        if (payload.success === false || payload.error) {
+        const result = response.data;
+
+        if (!result || typeof result !== 'object') {
+            throw new Error('Invalid provider response');
+        }
+
+        if (result.success === false || result.error) {
             throw new Error(
-                payload.error || 'TikTok provider could not process this video'
+                result.error || result.message || 'Video extraction failed'
             );
         }
 
-        const data = payload.data || payload.result || payload;
+        const data = result.data || result.result || result;
 
         const videoUrl =
-            data.download_url ||
             data.video_url ||
+            data.download_url ||
             data.play ||
             data.url ||
             data.video?.url;
 
-        if (
-            !videoUrl ||
-            typeof videoUrl !== 'string' ||
-            !/^https?:\/\//i.test(videoUrl)
-        ) {
-            throw new Error('Provider returned no valid download URL');
+        if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) {
+            console.error('[TikTok] Unexpected response:', JSON.stringify(result).slice(0, 1500));
+            throw new Error('No downloadable video found in provider response');
         }
 
-        const videoUrls = [
-            ...new Set([
-                videoUrl,
-                ...(Array.isArray(data.video_urls) ? data.video_urls : [])
-            ].filter(item => typeof item === 'string' && /^https?:\/\//i.test(item)))
-        ];
+        const author = data.author;
 
         return {
             success: true,
             title: data.title || data.desc || 'TikTok Video',
             author:
-                data.author?.username ||
-                data.author?.nickname ||
-                data.author ||
-                'Unknown',
+                author?.username ||
+                author?.nickname ||
+                (typeof author === 'string' ? author : 'Unknown'),
             video_url: videoUrl,
             download_url: videoUrl,
             thumbnail:
-                data.cover ||
                 data.thumbnail ||
+                data.cover ||
                 data.origin_cover ||
-                data.author?.avatar ||
                 null,
-            video_urls: videoUrls
+            video_urls: [videoUrl]
         };
 
     } catch (error) {
-        const message =
-            error.response?.data?.error ||
-            error.response?.data?.message ||
-            error.message;
-
-        console.error('[TikTok] Download failed:', message);
-
-        throw new Error(
-            error.response?.status
-                ? `TikTok provider HTTP ${error.response.status}`
-                : message
-        );
+        console.error('[TikTok] Extraction failed:', error.message);
+        throw new Error(error.message || 'TikTok download failed');
     }
 }
 
