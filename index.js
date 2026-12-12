@@ -4,11 +4,17 @@ const express = require('express');
 const app = express();
 const config = require('./config');
 
+// ✅ Request counter (fills totalRequests in status.json)
+const requestCounter = require('./middleware/requestCounter');
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.set('json spaces', 2);
 
-// ✅ FIXED: Added your live domain to allowed origins
+// ✅ Count every real request (skips self-pings + /status)
+app.use(requestCounter);
+
+// ✅ CORS with your live domain
 const allowedOrigins = [
     'http://localhost:3000',
     'http://localhost:5000',
@@ -37,7 +43,7 @@ app.use('/', statusEndpoints);
 app.use('/api/download', downloaderEndpoints);
 app.use('/api/ephoto', ephotoEndpoints);
 
-// ✅ FIXED: JSON 404 for API routes (before the HTML 404 fallback)
+// ✅ JSON 404 for API routes (before HTML fallback)
 app.use('/api', (req, res) => {
     res.status(404).json({
         status: 404,
