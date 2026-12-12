@@ -126,6 +126,7 @@
             .card-icon { font-size: 2.5rem; color: var(--primary); margin-bottom: 15px; }
             .card-title { font-size: 1rem; color: var(--primary); margin-bottom: 10px; }
             .card-value { font-size: 1.5rem; font-weight: bold; color: var(--light); text-align: right; }
+            .card-subvalue { font-size: 0.85rem; color: rgba(255, 255, 255, 0.55); text-align: right; margin-top: 4px; }
 
             .battery-progress-bar { width: 100%; height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; margin-top: 10px; overflow: hidden; }
             .battery-progress-fill { height: 100%; border-radius: 3px; transition: width 0.5s ease, background 0.5s ease; width: 0%; }
@@ -347,10 +348,12 @@
             </div>
 
             <div class="card-grid">
+                <!-- ✅ IP Card now has a location sub-line -->
                 <div class="card anim anim-d1">
                     <i class="fas fa-signal card-icon"></i>
                     <h3 class="card-title">Your IP Address</h3>
                     <div class="card-value" id="ipaddress">Loading...</div>
+                    <div class="card-subvalue" id="iplocation">&nbsp;</div>
                 </div>
 
                 <div class="card anim anim-d2">
@@ -628,7 +631,7 @@
             });
 
             // ============================================================
-            // ✅ FIXED: /status returns NESTED data (data.server.*)
+            // ✅ /status returns NESTED data (data.server.*)
             // ============================================================
             function updateStats() {
                 fetch("/status")
@@ -650,17 +653,29 @@
                 fetchIPInfo();
             }
 
+            // ============================================================
+            // ✅ Option 2: ipinfo (primary, with YOUR token) + ipify fallback
+            //    Also fills a location sub-line under the IP address.
+            // ============================================================
+            const IPINFO_TOKEN = "4a76ec650b129c";
+
             function fetchIPInfo() {
-                fetch("https://ipinfo.io/json?token=741168f4790fb2")
+                fetch(`https://ipinfo.io/json?token=${IPINFO_TOKEN}`)
                     .then((response) => {
-                        if (!response.ok) throw new Error("Network response was not ok");
+                        if (!response.ok) throw new Error("ipinfo failed");
                         return response.json();
                     })
                     .then((data) => {
                         if (data && data.ip) {
                             document.getElementById("ipaddress").innerText = data.ip;
+
+                            const loc = [data.city, data.region, data.country]
+                                .filter(Boolean)
+                                .join(", ");
+                            const locEl = document.getElementById("iplocation");
+                            if (locEl) locEl.innerText = loc || "\u00A0";
                         } else {
-                            document.getElementById("ipaddress").innerText = "Detection Failed";
+                            fetchIPFallback();
                         }
                     })
                     .catch(() => { fetchIPFallback(); });
@@ -672,6 +687,10 @@
                     .then((data) => {
                         if (data && data.ip) {
                             document.getElementById("ipaddress").innerText = data.ip;
+                            const locEl = document.getElementById("iplocation");
+                            if (locEl) locEl.innerText = "\u00A0";
+                        } else {
+                            document.getElementById("ipaddress").innerText = "Detection Failed";
                         }
                     })
                     .catch(() => {
