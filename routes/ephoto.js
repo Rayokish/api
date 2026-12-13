@@ -1,45 +1,85 @@
-const Photo360 = require('abir-photo360-apis');
+const express = require('express');
+const router = express.Router();
+const config = require('../config');
 
-// ✅ Verified Ephoto360 effect URLs
-const EFFECTS = {
-    deadpool: 'https://en.ephoto360.com/create-text-effects-in-the-style-of-the-deadpool-logo-818.html',
-    comic3d: 'https://en.ephoto360.com/create-online-3d-comic-style-text-effects-817.html',
-    dragonball: 'https://en.ephoto360.com/create-dragon-ball-style-text-effects-online-809.html',
-    silver3d: 'https://en.ephoto360.com/glossy-silver-3d-text-effect-3153.html',
-    colorfulneon: 'https://en.ephoto360.com/create-colorful-neon-light-text-effects-online-797.html'
-};
-
-async function generateEffect(effectKey, text) {
-    try {
-        const url = EFFECTS[effectKey];
-        if (!url) throw new Error(`Unknown effect: ${effectKey}`);
-
-        const generator = new Photo360(url);
-        generator.setName(text);
-
-        const result = await generator.execute();
-
-        if (!result || !result.imageUrl) {
-            throw new Error('Generated image URL not found in response');
-        }
-
-        return result.imageUrl;
-
-    } catch (error) {
-        throw new Error(`Ephoto360 Error (${effectKey}): ${error.message}`);
-    }
-}
-
-async function deadpoolEffect(text) { return generateEffect('deadpool', text); }
-async function comic3dEffect(text) { return generateEffect('comic3d', text); }
-async function dragonballEffect(text) { return generateEffect('dragonball', text); }
-async function silver3dEffect(text) { return generateEffect('silver3d', text); }
-async function colorfulNeonEffect(text) { return generateEffect('colorfulneon', text); }
-
-module.exports = {
+const {
     deadpoolEffect,
     comic3dEffect,
     dragonballEffect,
     silver3dEffect,
     colorfulNeonEffect
-};
+} = require('../scrapers/ephoto');
+
+router.get('/text-effect/deadpool', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        const imageUrl = await deadpoolEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Deadpool Logo', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+router.get('/text-effect/comic-3d', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        const imageUrl = await comic3dEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: '3D Comic Style', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+router.get('/text-effect/dragon-ball', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        const imageUrl = await dragonballEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Dragon Ball Style', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+router.get('/text-effect/silver-3d', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        const imageUrl = await silver3dEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Glossy Silver 3D', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+router.get('/text-effect/colorful-neon', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        const imageUrl = await colorfulNeonEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Colorful Neon Light', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+router.get('/text-effects', (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        creator: config.creator,
+        result: {
+            effects: [
+                { name: 'Deadpool Logo', endpoint: '/api/ephoto/text-effect/deadpool?text=' },
+                { name: '3D Comic Style', endpoint: '/api/ephoto/text-effect/comic-3d?text=' },
+                { name: 'Dragon Ball Style', endpoint: '/api/ephoto/text-effect/dragon-ball?text=' },
+                { name: 'Glossy Silver 3D', endpoint: '/api/ephoto/text-effect/silver-3d?text=' },
+                { name: 'Colorful Neon', endpoint: '/api/ephoto/text-effect/colorful-neon?text=' }
+            ]
+        }
+    });
+});
+
+module.exports = router;
