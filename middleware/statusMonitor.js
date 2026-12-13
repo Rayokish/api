@@ -1,11 +1,13 @@
+
 const axios = require('axios');
 const config = require('../config');
 
 class StatusMonitor {
     constructor() {
         this.endpoints = new Map();
-        this.overallStatus = 'active';
+        this.overallStatus = 'unknown';
         this.lastCheck = null;
+        this.isChecking = false;
     }
 
     registerEndpoint(name, path, testUrl, paramName = 'url') {
@@ -20,115 +22,217 @@ class StatusMonitor {
         });
     }
 
+    getBaseURL() {
+        // Render supplies PORT dynamically.
+        const port = process.env.PORT || config.port || 3000;
+        return `http://127.0.0.1:${port}`;
+    }
+
+    isSuccessfulResponse(data) {
+        if (!data || typeof data !== 'object') {
+            return false;
+        }
+
+        const result = data.result;
+
+        // Reject nested extraction failures.
+        if (result && typeof result === 'object') {
+            if (
+                result.success === false ||
+                result.error ||
+                result.status === 'error'
+            ) {
+                return false;
+            }
+        }
+
+        // Standard API response.
+        if (data.success === true && result) {
+            return true;
+        }
+
+        // Direct video response.
+        if (
+            data.success === true &&
+            (data.video_url || data.download_url)
+        ) {
+            return true;
+        }
+
+        // Direct scraper response.
+        if (data.video || data.hd || data.sd) {
+            return true;
+        }
+
+        // Ephoto response.
+        if (
+            data.success === true &&
+            result &&
+            result.image_url
+        ) {
+            return true;
+        }
+
+        return false;
+    }
+
     async checkEndpoint(name, endpoint) {
-        const baseURL = `http://127.0.0.1:${config.port}`;
+        const baseURL = this.getBaseURL();
 
         try {
             const start = Date.now();
 
             const queryParam = endpoint.paramName || 'url';
+
             const response = await axios.get(
-                `${baseURL}${endpoint.path}?${queryParam}=${encodeURIComponent(endpoint.testUrl)}`,
+                `${baseURL}${endpoint.path}`,
                 {
-                    timeout: 5000,
-                    validateStatus: false
+                    params: {
+                        [queryParam]: endpoint.testUrl
+                    },
+                    timeout: 30000,
+                    validateStatus: () => true
                 }
             );
 
             const responseTime = Date.now() - start;
             const data = response.data;
 
-            let isWorking = false;
-
-            if (data) {
-                // Standard { success: true, result: {...} } format
-                if (data.success === true && data.result && !data.result.error) {
-                    isWorking = true;
-                }
-                // Direct scraper format (TikTok etc)
-                if (data.success === true && data.video_url) {
-                    isWorking = true;
-                }
-                // Some scrapers return links directly
-                if (data.video || data.hd || data.sd) {
-                    isWorking = true;
-                }
-                // Ephoto: image_url in result
-                if (data.success === true && data.result && data.result.image_url) {
-                    isWorking = true;
-                }
-            }
-
-            endpoint.status = isWorking ? 'online' : 'offline';
-
-            if (!isWorking) {
-                endpoint.error =
-                    data?.result?.error ||
-                    data?.error ||
-                    'Invalid response format';
-            } else {
-                endpoint.error = null;
-            }
-
             endpoint.responseTime = responseTime;
             endpoint.lastCheck = new Date();
 
-            return isWorking;
+            // The local API route itself returned an HTTP error.
+            if (response.status < 200 || response.status >= 300) {
+                endpoint.status = 'offline';
+                endpoint.error =
+                    data?.result?.error ||
+                    data?.error ||
+                    `HTTP ${response.status}`;
+
+                return false;
+            }
+
+            // The route responded, but extraction was unsuccessful.
+            // This may be caused by an unavailable/private test video,
+            // provider restrictions, rate limits, or temporary failures.
+            if (!this.isSuccessfulResponse(data)) {
+                endpoint.status = 'unknown';
+                endpoint.error =
+                    data?.result?.error ||
+                    data?.result?.message ||
+                    data?.error ||
+                    data?.message ||
+                    'Extraction could not be verified';
+
+                return null;
+            }
+
+            endpoint.status = 'online';
+            endpoint.error = null;
+
+            return true;
 
         } catch (error) {
-            // ✅ Handle 403/Cloudflare blocks gracefully
-            if (
-                error.response?.status === 403 || 
-                error.message.includes('403') ||
-                error.message.includes('Network error') ||
-                error.message.includes('Invalid TikTok URL')
-            ) {
-                endpoint.status = 'unknown'; 
-                endpoint.error = 'Blocked by provider (403/Cloudflare)';
-            } else {
-                endpoint.status = 'offline';
-                endpoint.error = error.code || error.message;
-            }
-            
             endpoint.lastCheck = new Date();
             endpoint.responseTime = null;
+
+            endpoint.status = 'offline';
+            endpoint.error =
+                error.code ||
+                error.message ||
+                'Connection failed';
+
             return false;
         }
     }
 
     async checkAllEndpoints() {
+        if (this.isChecking) {
+            console.log('⏳ Health check already running; skipping.');
+            return;
+        }
+
+        this.isChecking = true;
+
         console.log('🔍 Running endpoint health check...');
 
-        const checks = [];
-        for (const [name, endpoint] of this.endpoints) {
-            checks.push(this.checkEndpoint(name, endpoint));
-        }
+        try {
+            const checks = [];
 
-        const results = await Promise.all(checks);
-        const workingCount = results.filter(Boolean).length;
-        const totalEndpoints = this.endpoints.size;
+            for (const [name, endpoint] of this.endpoints) {
+                checks.push(this.checkEndpoint(name, endpoint));
+            }
 
-        if (workingCount === 0) {
-            this.overallStatus = 'down';
-        } else if (workingCount < totalEndpoints) {
+            const results = await Promise.all(checks);
+
+            const onlineCount = results.filter(
+                result => result === true
+            ).length;
+
+            const offlineCount = results.filter(
+                result => result === false
+            ).length;
+
+            const unknownCount = results.filter(
+                result => result === null
+            ).length;
+
+            const totalEndpoints = this.endpoints.size;
+
+            if (totalEndpoints === 0) {
+                this.overallStatus = 'down';
+            } else if (
+                offlineCount === totalEndpoints ||
+                onlineCount === 0
+            ) {
+                this.overallStatus = 'degraded';
+            } else if (offlineCount > 0) {
+                this.overallStatus = 'degraded';
+            } else {
+                // No confirmed endpoint failures.
+                // Unknown means extraction could not be verified,
+                // not necessarily that the API route is unavailable.
+                this.overallStatus = 'active';
+            }
+
+            this.lastCheck = new Date();
+
+            console.log(
+                `✅ Health check complete: ${onlineCount}/${totalEndpoints} endpoints verified`
+            );
+
+            console.log(
+                `📊 Online: ${onlineCount} | Offline: ${offlineCount} | Unknown: ${unknownCount}`
+            );
+
+            console.log(
+                `📊 Overall Status: ${this.overallStatus}`
+            );
+
+        } catch (error) {
+            console.error(
+                'Health monitor error:',
+                error.message
+            );
+
             this.overallStatus = 'degraded';
-        } else {
-            this.overallStatus = 'active';
+            this.lastCheck = new Date();
+
+        } finally {
+            this.isChecking = false;
         }
-
-        this.lastCheck = new Date();
-
-        console.log(`✅ Health check complete: ${workingCount}/${totalEndpoints} endpoints working`);
-        console.log(`📊 Overall Status: ${this.overallStatus}`);
     }
 
     getStatus() {
         const endpoints = {};
+
         for (const [name, data] of this.endpoints) {
             endpoints[name] = {
                 status: data.status,
                 lastCheck: data.lastCheck,
-                responseTime: data.responseTime ? `${data.responseTime}ms` : null,
+                responseTime: data.responseTime !== null
+                    ? `${data.responseTime}ms`
+                    : null,
                 error: data.error
             };
         }
@@ -149,8 +253,9 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// Downloader endpoints (6)
+// DOWNLOADER ENDPOINTS (6)
 // ============================================================
+
 statusMonitor.registerEndpoint(
     'YouTube MP3',
     '/api/download/ytmp3',
@@ -166,12 +271,13 @@ statusMonitor.registerEndpoint(
 statusMonitor.registerEndpoint(
     'TikTok',
     '/api/download/tiktok',
-    'https://vt.tiktok.com/ZSGrUu6q1/' // ✅ Updated to the working video
+    'https://vt.tiktok.com/ZSGrUu6q1/'
 );
 
 statusMonitor.registerEndpoint(
     'Instagram',
     '/api/download/instagram',
+    process.env.HEALTH_INSTAGRAM_URL ||
     'https://www.instagram.com/p/CGQ0Y1hgwGx/'
 );
 
@@ -188,8 +294,9 @@ statusMonitor.registerEndpoint(
 );
 
 // ============================================================
-// Ephoto360 endpoints (5) — param name is "text"
+// EPHOTO360 ENDPOINTS (5)
 // ============================================================
+
 statusMonitor.registerEndpoint(
     'Deadpool',
     '/api/ephoto/text-effect/deadpool',
@@ -226,14 +333,15 @@ statusMonitor.registerEndpoint(
 );
 
 // ============================================================
-// Health check schedule
+// HEALTH CHECK SCHEDULE
 // ============================================================
-setInterval(() => {
-    statusMonitor.checkAllEndpoints();
-}, 5 * 60 * 1000);
 
 setTimeout(() => {
     statusMonitor.checkAllEndpoints();
 }, 5000);
+
+setInterval(() => {
+    statusMonitor.checkAllEndpoints();
+}, 5 * 60 * 1000);
 
 module.exports = statusMonitor;
