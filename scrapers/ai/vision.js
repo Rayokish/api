@@ -1,7 +1,13 @@
 const axios = require('axios');
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AIzaSyCx9mTjPhylwXwLH5Z2yYVoUUDW1MZ47u0";
+// ✅ Strictly uses the Render Environment Variable
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+if (!GEMINI_API_KEY) {
+    console.error("❌ CRITICAL: GEMINI_API_KEY is missing from environment variables!");
+}
+
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 async function vision(imageUrl, prompt = "Describe this image in detail") {
@@ -12,7 +18,9 @@ async function vision(imageUrl, prompt = "Describe this image in detail") {
         const base64Image = Buffer.from(imageResponse.data, 'binary').toString('base64');
         const mimeType = imageResponse.headers['content-type'];
 
-        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+        // ✅ Changed to the working preview model
+        const model = genAI.getGenerativeModel({ model: 'gemini-3-flash-preview' });
+        
         const result = await model.generateContent({
             contents: [{
                 role: 'user',
