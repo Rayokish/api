@@ -47,16 +47,12 @@ class StatusMonitor {
     async checkYouTubeRuntime() {
         const binary = '/opt/venv/bin/yt-dlp';
         const start = Date.now();
-
         try {
             const { stdout: ytDlpVersion } = await execFileAsync(binary, ['--version'], { timeout: 10000, maxBuffer: 1024 * 1024 });
             const { stdout: denoVersion } = await execFileAsync('deno', ['--version'], { timeout: 10000, maxBuffer: 1024 * 1024 });
-
             const ytDlp = ytDlpVersion.trim();
             const deno = denoVersion.trim().split('\n')[0];
-
             if (!ytDlp || !deno) throw new Error('yt-dlp or Deno returned an empty version');
-
             return { success: true, responseTime: Date.now() - start, message: `yt-dlp ${ytDlp} | ${deno}` };
         } catch (error) {
             return { success: false, responseTime: Date.now() - start, error: error.message || 'YouTube runtime unavailable' };
@@ -66,13 +62,19 @@ class StatusMonitor {
     isSuccessfulResponse(data) {
         if (!data || typeof data !== 'object') return false;
         const result = data.result;
+        
         if (result && typeof result === 'object') {
             if (result.success === false || result.error || result.status === 'error') return false;
         }
+        
         if (data.success === true && result) return true;
         if (data.success === true && (data.video_url || data.download_url)) return true;
         if (data.video || data.hd || data.sd) return true;
         if (data.success === true && result && result.image_url) return true;
+        
+        // ✅ Added to catch AI text responses
+        if (data.success === true && result && result.response) return true; 
+        
         return false;
     }
 
@@ -110,10 +112,12 @@ class StatusMonitor {
         try {
             const start = Date.now();
             const queryParam = endpoint.paramName || 'url';
+            
+            // ✅ REMOVED validateStatus: () => true
+            // This allows axios to throw an error on 429/500, which we catch below
             const response = await axios.get(`${baseURL}${endpoint.path}`, {
                 params: { [queryParam]: endpoint.testUrl },
-                timeout: 20000,
-                validateStatus: () => true
+                timeout: 30000 // Increased for AI generation
             });
 
             const responseTime = Date.now() - start;
@@ -121,16 +125,10 @@ class StatusMonitor {
             endpoint.responseTime = responseTime;
             endpoint.lastCheck = new Date();
 
-            if (response.status < 200 || response.status >= 300) {
-                endpoint.status = 'offline';
-                endpoint.error = data?.result?.error || data?.error || `HTTP ${response.status}`;
-                return false;
-            }
-
             if (!this.isSuccessfulResponse(data)) {
-                endpoint.status = 'unknown';
-                endpoint.error = data?.result?.error || data?.result?.message || data?.error || data?.message || 'Extraction could not be verified';
-                return null;
+                endpoint.status = 'offline'; 
+                endpoint.error = data?.result?.error || data?.result?.message || data?.error || data?.message || 'Invalid response';
+                return false;
             }
 
             endpoint.status = 'online';
@@ -140,17 +138,10 @@ class StatusMonitor {
         } catch (error) {
             endpoint.lastCheck = new Date();
             endpoint.responseTime = null;
-            const status = error.response?.status;
-            const message = error.message || '';
-
-            if (status === 403 || status === 429 || message.includes('403') || message.includes('429') || message.includes('Network Error') || message.includes('ETIMEDOUT')) {
-                endpoint.status = 'unknown';
-                endpoint.error = `External provider unavailable (${status || 'network error'})`;
-                return null;
-            }
-
+            
+            // ✅ If it's a 429 or any error, mark as OFFLINE (Red)
             endpoint.status = 'offline';
-            endpoint.error = error.code || message || 'Connection failed';
+            endpoint.error = error.message || 'Connection failed';
             return false;
         }
     }
@@ -173,7 +164,6 @@ class StatusMonitor {
             const results = await Promise.all(checks);
             const onlineCount = results.filter(result => result === true).length;
             const offlineCount = results.filter(result => result === false).length;
-            const unknownCount = results.filter(result => result === null).length;
             const totalEndpoints = this.endpoints.size;
 
             if (totalEndpoints === 0) {
@@ -188,7 +178,7 @@ class StatusMonitor {
 
             this.lastCheck = new Date();
             console.log(`[Health] Complete: ${onlineCount}/${totalEndpoints} verified`);
-            console.log(`[Health] Online: ${onlineCount} | Offline: ${offlineCount} | Unknown: ${unknownCount}`);
+            console.log(`[Health] Online: ${onlineCount} | Offline: ${offlineCount}`);
             console.log(`[Health] Overall status: ${this.overallStatus}`);
 
         } catch (error) {
@@ -230,7 +220,7 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// YOUTUBE ENDPOINTS (Using /health)
+// YOUTUBE ENDPOINTS (Using /health for fast checks)
 // ============================================================
 
 statusMonitor.registerEndpoint('YouTube MP3', '/api/ai/health', 'check', 'q');
@@ -255,17 +245,17 @@ statusMonitor.registerEndpoint('Silver 3D', '/api/ephoto/text-effect/silver-3d',
 statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorful-neon', 'KISH', 'text');
 
 // ============================================================
-// AI ENDPOINTS (Using /health)
+// AI ENDPOINTS (Real Routes - Accurate Status)
 // ============================================================
 
-statusMonitor.registerEndpoint('Kish GPT', '/api/ai/health', 'check', 'q');
-statusMonitor.registerEndpoint('Kish GPT-2', '/api/ai/health', 'check', 'q');
-statusMonitor.registerEndpoint('Kish GPT-4', '/api/ai/health', 'check', 'q');
-statusMonitor.registerEndpoint('Kish Vision', '/api/ai/health', 'check', 'q');
-statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/health', 'check', 'q');
+statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', 'Hello', 'q');
+statusMonitor.registerEndpoint('Kish GPT-2', '/api/ai/gpt2', 'Hello', 'q');
+statusMonitor.registerEndpoint('Kish GPT-4', '/api/ai/gpt4', 'Hello', 'q');
+statusMonitor.registerEndpoint('Kish Vision', '/api/ai/vision', 'https://i.imgur.com/2rB1M5k.jpeg', 'url');
+statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/darkgo', 'What is the capital of France', 'q');
 
 // ============================================================
-// HEALTH CHECK SCHEDULE
+// HEALTH CHECK SCHEDULE (Increased to 30 mins to save quota)
 // ============================================================
 
 const initialCheck = setTimeout(() => {
@@ -278,7 +268,7 @@ if (typeof initialCheck.unref === 'function') {
 
 const healthInterval = setInterval(() => {
     statusMonitor.checkAllEndpoints();
-}, 5 * 60 * 1000);
+}, 30 * 60 * 1000); // ✅ Every 30 minutes to save Gemini quota
 
 if (typeof healthInterval.unref === 'function') {
     healthInterval.unref();
