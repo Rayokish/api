@@ -1,5 +1,7 @@
 
-const youtubedl = require('youtube-dl-exec');
+'use strict';
+
+const youtubeDlExec = require('youtube-dl-exec');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -8,15 +10,33 @@ const path = require('path');
 // CONFIGURATION
 // ============================================================
 
+const YTDLP_BINARY = '/opt/venv/bin/yt-dlp';
+
 const EXTRACTION_TIMEOUT = 120000;
 const MAX_BUFFER = 30 * 1024 * 1024;
+const MAX_COOLDOWN = 30 * 60 * 1000;
 
 const COOKIE_PATH = path.join(
     os.tmpdir(),
     `youtube-cookies-${process.pid}.txt`
 );
 
-let cookiesAvailable = false;
+// Use the system-installed yt-dlp from the Docker image.
+if (!fs.existsSync(YTDLP_BINARY)) {
+    throw new Error(
+        `[YouTube] yt-dlp executable not found: ${YTDLP_BINARY}`
+    );
+}
+
+if (typeof youtubeDlExec.create !== 'function') {
+    throw new Error(
+        '[YouTube] youtube-dl-exec does not support the create() method'
+    );
+}
+
+const youtubedl = youtubeDlExec.create(YTDLP_BINARY);
+
+console.log('[YouTube] Using system yt-dlp:', YTDLP_BINARY);
 
 // ============================================================
 // COOKIE INITIALIZATION
@@ -27,21 +47,33 @@ function initializeCookies() {
         const cookieContent = process.env.YT_COOKIES;
 
         if (!cookieContent || !cookieContent.trim()) {
-            console.log('[YouTube] No authentication cookies configured');
+            console.log('[YouTube] Authentication cookies not configured');
             return false;
         }
 
-        const normalizedCookies = cookieContent.replace(/\\n/g, '\n').trim();
+        const normalizedCookies = cookieContent
+            .replace(/\\n/g, '\n')
+            .trim();
 
-        if (!normalizedCookies.includes('# Netscape HTTP Cookie File')) {
-            console.error('[YouTube] Invalid Netscape cookie file format');
+        if (
+            !normalizedCookies.includes(
+                '# Netscape HTTP Cookie File'
+            )
+        ) {
+            console.error(
+                '[YouTube] Invalid Netscape cookie file format'
+            );
             return false;
         }
 
-        fs.writeFileSync(COOKIE_PATH, normalizedCookies + '\n', {
-            encoding: 'utf8',
-            mode: 0o600
-        });
+        fs.writeFileSync(
+            COOKIE_PATH,
+            normalizedCookies + '\n',
+            {
+                encoding: 'utf8',
+                mode: 0o600
+            }
+        );
 
         fs.chmodSync(COOKIE_PATH, 0o600);
 
@@ -50,23 +82,25 @@ function initializeCookies() {
         return true;
 
     } catch (error) {
-        console.error('[YouTube] Cookie initialization failed:', error.message);
+        console.error(
+            '[YouTube] Cookie initialization failed:',
+            error.message
+        );
+
         return false;
     }
 }
 
-cookiesAvailable = initializeCookies();
+const cookiesAvailable = initializeCookies();
 
 // ============================================================
-// REQUEST QUEUE AND COOLDOWN
+// REQUEST QUEUE AND RATE-LIMIT COOLDOWN
 // ============================================================
 
-let queue = Promise.resolve();
+let requestQueue = Promise.resolve();
 
 let cooldownUntil = 0;
 let consecutiveRateLimits = 0;
-
-const MAX_COOLDOWN = 30 * 60 * 1000;
 
 function getRemainingCooldown() {
     return Math.max(0, cooldownUntil - Date.now());
@@ -83,30 +117,44 @@ function activateCooldown() {
     cooldownUntil = Date.now() + cooldown;
 
     console.error(
-        `[YouTube] Rate limit detected. Cooldown: ${Math.ceil(cooldown / 1000)} seconds`
+        `[YouTube] Rate limit detected. ` +
+        `Cooldown: ${Math.ceil(cooldown / 1000)} seconds`
     );
 }
 
-function queueExtraction(task) {
+function checkCooldown() {
     const remaining = getRemainingCooldown();
 
     if (remaining > 0) {
-        return Promise.reject(
-            new Error(
-                `YouTube is temporarily rate-limited. Try again in ${Math.ceil(remaining / 1000)} seconds.`
-            )
+        throw new Error(
+            `YouTube is temporarily rate-limited. ` +
+            `Try again in ${Math.ceil(remaining / 1000)} seconds.`
         );
     }
+}
 
-    const currentTask = queue.then(task);
+function queueExtraction(task) {
+    try {
+        checkCooldown();
+    } catch (error) {
+        return Promise.reject(error);
+    }
 
-    queue = currentTask.catch(() => {});
+    const currentTask = requestQueue.then(async () => {
+        // Check again because another queued request may
+        // have triggered a cooldown while this request waited.
+        checkCooldown();
+
+        return task();
+    });
+
+    requestQueue = currentTask.catch(() => {});
 
     return currentTask;
 }
 
 // ============================================================
-// URL VALIDATION
+// YOUTUBE URL VALIDATION
 // ============================================================
 
 function extractVideoId(url) {
@@ -130,12 +178,18 @@ function extractVideoId(url) {
         }
 
         if (hostname === 'youtu.be') {
-            return parsed.pathname.split('/').filter(Boolean)[0] || null;
+            return (
+                parsed.pathname
+                    .split('/')
+                    .filter(Boolean)[0] || null
+            );
         }
 
         return (
             parsed.searchParams.get('v') ||
-            parsed.pathname.match(/\/(?:shorts|embed|live)\/([^/?]+)/)?.[1] ||
+            parsed.pathname.match(
+                /\/(?:shorts|embed|live)\/([^/?]+)/
+            )?.[1] ||
             null
         );
 
@@ -145,19 +199,18 @@ function extractVideoId(url) {
 }
 
 // ============================================================
-// ERROR HANDLING
+// ERROR DIAGNOSTICS
 // ============================================================
 
 function getErrorDetails(error) {
-    const details = [
+    return [
         error?.stderr,
         error?.stdout,
         error?.message
     ]
         .filter(Boolean)
-        .join('\n');
-
-    return details.slice(0, 5000);
+        .join('\n')
+        .slice(0, 5000);
 }
 
 function getErrorMessage(error) {
@@ -188,7 +241,13 @@ function getErrorMessage(error) {
     if (
         details.includes('failed to extract any player response')
     ) {
-        return 'YouTube player extraction failed. Check the yt-dlp version and try again.';
+        return 'YouTube player extraction failed. Check the yt-dlp version and JavaScript runtime.';
+    }
+
+    if (
+        details.includes('no such option')
+    ) {
+        return 'Invalid yt-dlp option. Check the extraction configuration.';
     }
 
     if (
@@ -246,8 +305,10 @@ async function ytDl(url, format = 'mp4') {
             noWarnings: true
         };
 
-        // Only add cookies when a valid cookie file exists.
-        if (cookiesAvailable && fs.existsSync(COOKIE_PATH)) {
+        if (
+            cookiesAvailable &&
+            fs.existsSync(COOKIE_PATH)
+        ) {
             options.cookies = COOKIE_PATH;
         }
 
@@ -262,11 +323,15 @@ async function ytDl(url, format = 'mp4') {
             );
 
             if (!result || typeof result !== 'object') {
-                throw new Error('yt-dlp returned an empty response');
+                throw new Error(
+                    'yt-dlp returned an empty response'
+                );
             }
 
             if (!result.id) {
-                throw new Error('YouTube video information was not returned');
+                throw new Error(
+                    'YouTube video information was not returned'
+                );
             }
 
             consecutiveRateLimits = 0;
@@ -295,7 +360,9 @@ async function ytDl(url, format = 'mp4') {
                 activateCooldown();
             }
 
-            const friendlyError = new Error(getErrorMessage(error));
+            const friendlyError = new Error(
+                getErrorMessage(error)
+            );
 
             friendlyError.videoId = videoId;
             friendlyError.format = selectedFormat;
@@ -307,7 +374,7 @@ async function ytDl(url, format = 'mp4') {
 }
 
 // ============================================================
-// CLEANUP
+// COOKIE CLEANUP
 // ============================================================
 
 function cleanupCookies() {
@@ -316,7 +383,10 @@ function cleanupCookies() {
             fs.unlinkSync(COOKIE_PATH);
         }
     } catch (error) {
-        console.error('[YouTube] Cookie cleanup failed:', error.message);
+        console.error(
+            '[YouTube] Cookie cleanup failed:',
+            error.message
+        );
     }
 }
 
