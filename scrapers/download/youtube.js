@@ -2,6 +2,7 @@
 const youtubedl = require('youtube-dl-exec');
 
 const YOUTUBE_REGEX = /^[a-zA-Z0-9_-]{11}$/;
+const EXTRACTION_TIMEOUT = 90000;
 
 function extractVideoId(input) {
     if (typeof input !== 'string' || !input.trim()) {
@@ -41,13 +42,13 @@ function extractVideoId(input) {
 
     let videoId = null;
 
-    if (hostname.includes('youtu.be')) {
+    if (hostname === 'youtu.be' || hostname === 'www.youtu.be') {
         videoId = parsed.pathname.split('/').filter(Boolean)[0];
     } else if (parsed.pathname === '/watch') {
         videoId = parsed.searchParams.get('v');
     } else {
         const match = parsed.pathname.match(
-            /^\/(?:shorts|live|embed|v)\/([a-zA-Z0-9_-]{11})/
+            /^\/(?:shorts|live|embed|v)\/([a-zA-Z0-9_-]{11})(?:\/|$)/
         );
 
         if (match) {
@@ -62,6 +63,35 @@ function extractVideoId(input) {
     return videoId;
 }
 
+function getFormatSelector(format) {
+    return format === 'mp3'
+        ? 'bestaudio/best'
+        : 'best[ext=mp4][vcodec!=none][acodec!=none]';
+}
+
+function getErrorMessage(error) {
+    const details = error.stderr || error.message || '';
+
+    if (/Sign in to confirm|not a bot|bot/i.test(details)) {
+        return 'YouTube blocked this request or requires authentication. Try again later.';
+    }
+
+    if (/Failed to extract any player response/i.test(details)) {
+        return 'YouTube player extraction failed. Check yt-dlp version, JavaScript challenge support and server IP restrictions.';
+    }
+
+    if (/Requested format is not available/i.test(details)) {
+        return 'The requested media format is unavailable for this video.';
+    }
+
+    if (/timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(details)) {
+        return 'YouTube extraction timed out. Please retry.';
+    }
+
+    return String(details).slice(0, 500) ||
+        'Failed to process YouTube link';
+}
+
 async function ytDl(url, format) {
     try {
         if (!['mp3', 'mp4'].includes(format)) {
@@ -71,16 +101,9 @@ async function ytDl(url, format) {
         }
 
         const videoId = extractVideoId(url);
+        const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-        const videoUrl =
-            `https://www.youtube.com/watch?v=${videoId}`;
-
-        // Direct single-stream extraction.
-        const formatSelector = format === 'mp3'
-            ? 'bestaudio/best'
-            : 'best[ext=mp4][vcodec!=none][acodec!=none]';
-
-        console.log(`[YouTube] Extraction started (${format})`);
+        console.log(`[YouTube] Extraction started (${format}) - ${videoId}`);
 
         const info = await youtubedl(
             videoUrl,
@@ -89,57 +112,55 @@ async function ytDl(url, format) {
                 noWarnings: true,
                 noPlaylist: true,
                 quiet: true,
-                format: formatSelector,
-                socketTimeout: 20,
-                retries: 2,
-                extractorRetries: 2
+
+                format: getFormatSelector(format),
+
+                // Node.js JavaScript runtime
+                jsRuntimes: 'node',
+
+                // yt-dlp EJS challenge components
+                remoteComponents: 'ejs:github',
+
+                socketTimeout: 30,
+                retries: 3,
+                extractorRetries: 3,
+                fragmentRetries: 2,
+                noProgress: true
             },
             {
-                timeout: 45000,
-                maxBuffer: 10 * 1024 * 1024
+                timeout: EXTRACTION_TIMEOUT,
+                maxBuffer: 20 * 1024 * 1024
             }
         );
 
         if (!info || typeof info !== 'object') {
-            throw new Error('Invalid YouTube response');
+            throw new Error('Invalid YouTube extraction response');
         }
 
         let downloadUrl = info.url;
 
-        if (
-            !downloadUrl &&
-            Array.isArray(info.requested_downloads)
-        ) {
+        if (!downloadUrl && Array.isArray(info.requested_downloads)) {
             downloadUrl = info.requested_downloads[0]?.url;
         }
 
-        if (
-            !downloadUrl ||
-            !/^https?:\/\//i.test(downloadUrl)
-        ) {
-            throw new Error(
-                'Failed to extract direct YouTube media URL'
-            );
+        if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
+            throw new Error('Failed to extract direct YouTube media URL');
         }
 
-        console.log('[YouTube] Extraction successful');
+        console.log(`[YouTube] Extraction successful (${format})`);
 
-        // Preserve the original API response structure.
         return {
-            format: format,
+            format,
             title: info.title || 'YouTube Media',
             download_url: downloadUrl
         };
 
     } catch (error) {
-        console.error(
-            '[YouTube] Extraction failed:',
-            error.message
-        );
+        const message = getErrorMessage(error);
 
-        throw new Error(
-            error.message || 'Failed to process YouTube link'
-        );
+        console.error(`[YouTube] Extraction failed (${format}):`, message);
+
+        throw new Error(message);
     }
 }
 
