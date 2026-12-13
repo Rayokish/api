@@ -15,6 +15,9 @@
             --dark: #0a0a1a;
             --light: #ffffff;
             --sidebar-width: 280px;
+            --success: #00ff88;
+            --warning: #ffaa00;
+            --danger: #ff4444;
         }
         
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -42,7 +45,6 @@
             background: rgba(10, 10, 30, 0.95);
             backdrop-filter: blur(10px);
             border-right: 1px solid rgba(0, 255, 136, 0.2);
-            border-radius: 0 15px 15px 0;
             height: 100vh;
             position: fixed;
             z-index: 1000;
@@ -59,7 +61,7 @@
         .sidebar-close:hover { color: var(--primary); transform: rotate(90deg); }
         
         .profile { padding: 30px 20px 20px; display: flex; align-items: center; border-bottom: 1px solid rgba(0, 255, 136, 0.2); }
-        .profile-img { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--primary); object-fit: cover; aspect-ratio: 1; margin-right: 15px; }
+        .profile-img { width: 50px; height: 50px; border-radius: 50%; border: 2px solid var(--primary); object-fit: cover; margin-right: 15px; aspect-ratio: 1; }
         .profile-info h5 { margin: 0; font-size: 1rem; }
         .profile-info p { margin: 0; color: rgba(255,255,255,0.6); font-size: 0.8rem; }
         
@@ -78,6 +80,22 @@
         .nav-logo { width: 25px; height: 25px; border-radius: 50%; border: 2px solid var(--primary); }
         .page-title { font-size: 1.2rem; margin: 0; }
         
+        .nav-right { display: flex; align-items: center; gap: 10px; }
+        
+        /* Status Badge */
+        .api-status-badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: bold;
+            background: rgba(0, 255, 136, 0.1);
+            border: 1px solid var(--primary);
+            white-space: nowrap;
+        }
+        .api-status-badge.online { color: var(--success); border-color: var(--success); }
+        .api-status-badge.degraded { color: var(--warning); border-color: var(--warning); }
+        .api-status-badge.offline { color: var(--danger); border-color: var(--danger); }
+        
         /* Table */
         .dashboard-section { background: rgba(20,20,40,0.6); border-radius: 15px; padding: 20px; margin: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
         .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(0,255,136,0.2); }
@@ -91,8 +109,8 @@
         .table tbody tr:hover { background: rgba(0,255,136,0.1); }
         .table tbody td { padding: 15px; border-bottom: 1px solid rgba(0,255,136,0.1); vertical-align: middle; }
         
-        .endpoint-name { font-weight: bold; margin-bottom: 2px; }
-        .endpoint-method { background: rgba(0,255,136,0.1); color: var(--primary); padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; font-family: monospace; display: inline-block; margin-top: 4px; }
+        .endpoint-name { font-weight: bold; margin-bottom: 5px; }
+        .endpoint-method { background: rgba(0,255,136,0.1); color: var(--primary); padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; font-family: monospace; display: inline-block; }
         
         .btn { padding: 8px 15px; border-radius: 8px; font-weight: 500; transition: 0.3s; border: none; display: inline-flex; align-items: center; justify-content: center; }
         .btn i { margin-right: 5px; }
@@ -112,16 +130,16 @@
         /* Modal */
         .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 2000; opacity: 0; visibility: hidden; transition: 0.3s; }
         .modal-overlay.active { opacity: 1; visibility: visible; }
-        .modal-container { background: rgba(20,20,40,0.95); border-radius: 15px; width: 90%; max-width: 600px; max-height: 80vh; overflow: hidden; box-shadow: 0 10px 30px rgba(0,255,136,0.3); border: 1px solid rgba(0,255,136,0.3); transform: translateY(20px); transition: 0.3s; }
+        .modal-container { background: rgba(20,20,40,0.95); border-radius: 15px; width: 90%; max-width: 600px; max-height: 85vh; overflow: hidden; box-shadow: 0 10px 30px rgba(0,255,136,0.3); border: 1px solid rgba(0,255,136,0.3); transform: translateY(20px); transition: 0.3s; }
         .modal-overlay.active .modal-container { transform: translateY(0); }
         .modal-header { padding: 15px 20px; background: rgba(0,255,136,0.1); border-bottom: 1px solid rgba(0,255,136,0.2); display: flex; justify-content: space-between; align-items: center; }
         .modal-title { margin: 0; color: var(--primary); font-size: 1.2rem; }
         .modal-close { background: none; border: none; color: var(--light); font-size: 1.5rem; cursor: pointer; }
-        .modal-body { padding: 20px; overflow-y: auto; max-height: 60vh; }
+        .modal-body { padding: 20px; overflow-y: auto; max-height: 65vh; }
         
-        .endpoint-url { background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px 15px; margin-bottom: 20px; font-family: monospace; display: flex; justify-content: space-between; align-items: center; }
-        .endpoint-url span { overflow-x: auto; white-space: nowrap; margin-right: 10px; }
-        .btn-copy-url { background: rgba(0,255,136,0.1); color: var(--primary); border: 1px solid var(--primary); padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+        .endpoint-url { background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px 15px; margin-bottom: 20px; font-family: monospace; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .endpoint-url span { overflow-x: auto; white-space: nowrap; margin-right: 10px; color: var(--primary); font-size: 0.85rem; }
+        .btn-copy-url { background: rgba(0,255,136,0.1); color: var(--primary); border: 1px solid var(--primary); padding: 5px 10px; border-radius: 5px; cursor: pointer; flex-shrink: 0; }
         
         .form-group { margin-bottom: 15px; }
         .form-label { display: block; margin-bottom: 5px; color: var(--primary); font-size: 0.9rem; }
@@ -142,6 +160,15 @@
             .main-content { margin-left: var(--sidebar-width); }
             .sidebar { transform: translateX(0); }
             .menu-toggle { display: none; }
+        }
+        @media (max-width: 991px) {
+            .table { min-width: 100%; }
+            .table thead { display: none; }
+            .table tbody tr { display: block; margin-bottom: 15px; border: 1px solid rgba(0,255,136,0.2); border-radius: 8px; }
+            .table tbody td { display: block; padding: 10px 15px; border-bottom: 1px solid rgba(0,255,136,0.1); }
+            .table tbody td::before { content: attr(data-label); font-weight: bold; color: var(--primary); margin-bottom: 5px; display: block; }
+            .endpoint-method { float: none; display: inline-block; margin-top: 5px; }
+            .status-actions { justify-content: flex-start; gap: 10px; }
         }
         @media (max-width: 768px) {
             #particles-js { display: none !important; }
@@ -182,6 +209,9 @@
                 <div class="menu-toggle"><i class="fas fa-bars"></i></div>
                 <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Logo" class="nav-logo">
                 <h2 class="page-title">KISH APIs</h2>
+            </div>
+            <div class="nav-right">
+                <div class="api-status-badge" id="apiStatusBadge">Checking...</div>
             </div>
         </div>
 
@@ -347,17 +377,20 @@
         document.querySelector('.sidebar-close').addEventListener('click', () => sidebar.classList.remove('active'));
 
         // ============================================================
-        // LIVE STATUS LOGIC
+        // LIVE STATUS LOGIC & TOP BADGE
         // ============================================================
         const STATUS_CLASSES = { online: 'btn btn-success', offline: 'btn btn-inactive', unknown: 'btn btn-warning' };
         const STATUS_ICONS = { online: '<i class="fas fa-check-circle"></i> Active', offline: '<i class="fas fa-times-circle"></i> Offline', unknown: '<i class="fas fa-circle-notch fa-spin"></i> Checking...' };
 
         async function refreshStatuses() {
+            const badge = document.getElementById('apiStatusBadge');
             try {
                 const res = await fetch('/status', { cache: 'no-store' });
                 const data = await res.json();
                 const endpoints = data?.api?.endpoints || {};
+                const overall = data?.api?.status || 'down';
 
+                // Update individual buttons
                 document.querySelectorAll('[data-status-key]').forEach(btn => {
                     const key = btn.getAttribute('data-status-key');
                     const ep = endpoints[key];
@@ -366,8 +399,25 @@
                     btn.className = STATUS_CLASSES[status] || STATUS_CLASSES.unknown;
                     btn.innerHTML = STATUS_ICONS[status] || STATUS_ICONS.unknown;
                 });
+
+                // Update Top Badge
+                if (overall === 'active') {
+                    badge.innerHTML = '<i class="fas fa-check-circle"></i> All Online';
+                    badge.className = 'api-status-badge online';
+                } else if (overall === 'degraded') {
+                    badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';
+                    badge.className = 'api-status-badge degraded';
+                } else if (overall === 'down') {
+                    badge.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
+                    badge.className = 'api-status-badge offline';
+                } else {
+                    badge.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Checking...';
+                    badge.className = 'api-status-badge';
+                }
             } catch (err) {
                 console.error('Status fetch failed');
+                badge.innerHTML = '<i class="fas fa-times-circle"></i> Error';
+                badge.className = 'api-status-badge offline';
             }
         }
         refreshStatuses();
