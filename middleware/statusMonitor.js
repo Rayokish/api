@@ -1,4 +1,3 @@
-
 'use strict';
 
 const axios = require('axios');
@@ -506,6 +505,45 @@ statusMonitor.registerEndpoint(
     '/api/ephoto/text-effect/colorful-neon',
     'KISH',
     'text'
+);
+
+// ============================================================
+// AI ENDPOINTS
+// ============================================================
+
+statusMonitor.registerEndpoint(
+    'Kish GPT',
+    '/api/ai/gpt',
+    'Hello',
+    'q'
+);
+
+statusMonitor.registerEndpoint(
+    'Kish GPT-2',
+    '/api/ai/gpt2',
+    'Hello',
+    'q'
+);
+
+statusMonitor.registerEndpoint(
+    'Kish GPT-4',
+    '/api/ai/gpt4',
+    'Hello',
+    'q'
+);
+
+statusMonitor.registerEndpoint(
+    'Kish Vision',
+    '/api/ai/vision',
+    'https://i.imgur.com/2rB1M5k.jpeg',
+    'url'
+);
+
+statusMonitor.registerEndpoint(
+    'Kish DarkGo',
+    '/api/ai/darkgo',
+    'What is the capital of France',
+    'q'
 );
 
 // ============================================================
