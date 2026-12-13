@@ -71,8 +71,6 @@ class StatusMonitor {
         if (data.success === true && (data.video_url || data.download_url)) return true;
         if (data.video || data.hd || data.sd) return true;
         if (data.success === true && result && result.image_url) return true;
-        
-        // ✅ Added to catch AI text responses
         if (data.success === true && result && result.response) return true; 
         
         return false;
@@ -113,11 +111,9 @@ class StatusMonitor {
             const start = Date.now();
             const queryParam = endpoint.paramName || 'url';
             
-            // ✅ REMOVED validateStatus: () => true
-            // This allows axios to throw an error on 429/500, which we catch below
             const response = await axios.get(`${baseURL}${endpoint.path}`, {
                 params: { [queryParam]: endpoint.testUrl },
-                timeout: 30000 // Increased for AI generation
+                timeout: 30000 
             });
 
             const responseTime = Date.now() - start;
@@ -138,8 +134,6 @@ class StatusMonitor {
         } catch (error) {
             endpoint.lastCheck = new Date();
             endpoint.responseTime = null;
-            
-            // ✅ If it's a 429 or any error, mark as OFFLINE (Red)
             endpoint.status = 'offline';
             endpoint.error = error.message || 'Connection failed';
             return false;
@@ -220,11 +214,20 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// YOUTUBE ENDPOINTS (Using /health for fast checks)
+// YOUTUBE ENDPOINTS (Using real routes for accurate status)
 // ============================================================
 
-statusMonitor.registerEndpoint('YouTube MP3', '/api/ai/health', 'check', 'q');
-statusMonitor.registerEndpoint('YouTube MP4', '/api/ai/health', 'check', 'q');
+statusMonitor.registerEndpoint(
+    'YouTube MP3', 
+    '/api/download/ytmp3', 
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+);
+
+statusMonitor.registerEndpoint(
+    'YouTube MP4', 
+    '/api/download/ytmp4', 
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+);
 
 // ============================================================
 // DOWNLOADER ENDPOINTS
@@ -268,7 +271,7 @@ if (typeof initialCheck.unref === 'function') {
 
 const healthInterval = setInterval(() => {
     statusMonitor.checkAllEndpoints();
-}, 30 * 60 * 1000); // ✅ Every 30 minutes to save Gemini quota
+}, 30 * 60 * 1000); // ✅ Every 30 minutes
 
 if (typeof healthInterval.unref === 'function') {
     healthInterval.unref();
