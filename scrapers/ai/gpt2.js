@@ -21,7 +21,7 @@ async function gpt2(query, user = "default") {
         const history = chatHistories.get(user);
 
         // ✅ Changed to the working preview model
-        const model = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
+        const model = genAI.getGenerativeModel({ model: "gemini-3-flash-preview" });
         const chat = model.startChat({ history });
 
         const result = await chat.sendMessage(query);
