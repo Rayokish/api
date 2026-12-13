@@ -3,7 +3,7 @@ FROM node:22-bookworm-slim
 
 WORKDIR /app
 
-# Install system dependencies
+# System dependencies
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
     python3-venv \
@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# Install Deno JavaScript runtime
+# Install Deno
 ENV DENO_INSTALL=/usr/local
 
 RUN curl -fsSL https://deno.land/install.sh | sh
@@ -28,21 +28,31 @@ ENV NODE_ENV=production
 
 # Install Node dependencies
 COPY package*.json ./
+
 RUN npm install --omit=dev
 
-# Install yt-dlp and EJS dependencies
+# Install current yt-dlp and its EJS dependencies
 COPY requirements.txt ./
-RUN pip install --no-cache-dir --upgrade pip && \
-    pip install --no-cache-dir -r requirements.txt
 
-# Verify installations during build
-RUN yt-dlp --version && \
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt && \
+    pip install --no-cache-dir --upgrade "yt-dlp[default]"
+
+# Verify actual system installations
+RUN echo "===== yt-dlp =====" && \
+    /opt/venv/bin/yt-dlp --version && \
+    echo "===== Deno =====" && \
     deno --version && \
-    node --version
+    echo "===== FFmpeg =====" && \
+    ffmpeg -version | head -n 1 && \
+    echo "===== Node =====" && \
+    node --version && \
+    echo "===== Python =====" && \
+    python --version
 
 # Copy application
 COPY . .
 
-EXPOSE 8000
+EXPOSE 10000
 
 CMD ["npm", "start"]
