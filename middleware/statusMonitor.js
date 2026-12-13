@@ -1,5 +1,12 @@
+
+'use strict';
+
 const axios = require('axios');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
 const config = require('../config');
+
+const execFileAsync = promisify(execFile);
 
 class StatusMonitor {
     constructor() {
@@ -9,8 +16,13 @@ class StatusMonitor {
         this.isChecking = false;
     }
 
+    // ========================================================
+    // REGISTER API ENDPOINT
+    // ========================================================
+
     registerEndpoint(name, path, testUrl, paramName = 'url') {
         this.endpoints.set(name, {
+            type: 'api',
             path,
             testUrl,
             paramName,
@@ -21,10 +33,87 @@ class StatusMonitor {
         });
     }
 
+    // ========================================================
+    // REGISTER LOCAL RUNTIME CHECK
+    // ========================================================
+
+    registerLocalCheck(name, checkFunction) {
+        this.endpoints.set(name, {
+            type: 'local',
+            checkFunction,
+            status: 'unknown',
+            lastCheck: null,
+            responseTime: null,
+            error: null
+        });
+    }
+
+    // ========================================================
+    // BASE URL
+    // ========================================================
+
     getBaseURL() {
         const port = process.env.PORT || config.port || 3000;
+
         return `http://127.0.0.1:${port}`;
     }
+
+    // ========================================================
+    // YOUTUBE RUNTIME CHECK
+    // No video extraction or external YouTube requests.
+    // ========================================================
+
+    async checkYouTubeRuntime() {
+        const binary = '/opt/venv/bin/yt-dlp';
+
+        const start = Date.now();
+
+        try {
+            const { stdout: ytDlpVersion } = await execFileAsync(
+                binary,
+                ['--version'],
+                {
+                    timeout: 10000,
+                    maxBuffer: 1024 * 1024
+                }
+            );
+
+            const { stdout: denoVersion } = await execFileAsync(
+                'deno',
+                ['--version'],
+                {
+                    timeout: 10000,
+                    maxBuffer: 1024 * 1024
+                }
+            );
+
+            const ytDlp = ytDlpVersion.trim();
+            const deno = denoVersion.trim().split('\n')[0];
+
+            if (!ytDlp || !deno) {
+                throw new Error(
+                    'yt-dlp or Deno returned an empty version'
+                );
+            }
+
+            return {
+                success: true,
+                responseTime: Date.now() - start,
+                message: `yt-dlp ${ytDlp} | ${deno}`
+            };
+
+        } catch (error) {
+            return {
+                success: false,
+                responseTime: Date.now() - start,
+                error: error.message || 'YouTube runtime unavailable'
+            };
+        }
+    }
+
+    // ========================================================
+    // RESPONSE VALIDATION
+    // ========================================================
 
     isSuccessfulResponse(data) {
         if (!data || typeof data !== 'object') {
@@ -69,7 +158,58 @@ class StatusMonitor {
         return false;
     }
 
+    // ========================================================
+    // LOCAL CHECK EXECUTION
+    // ========================================================
+
+    async checkLocalEndpoint(name, endpoint) {
+        const start = Date.now();
+
+        try {
+            const result = await endpoint.checkFunction();
+
+            endpoint.lastCheck = new Date();
+
+            endpoint.responseTime =
+                result.responseTime ?? Date.now() - start;
+
+            if (!result.success) {
+                endpoint.status = 'offline';
+                endpoint.error = result.error || 'Local check failed';
+
+                return false;
+            }
+
+            endpoint.status = 'online';
+            endpoint.error = null;
+
+            return true;
+
+        } catch (error) {
+            endpoint.lastCheck = new Date();
+            endpoint.responseTime = Date.now() - start;
+            endpoint.status = 'offline';
+            endpoint.error = error.message;
+
+            console.error(
+                `[Health] ${name} check failed:`,
+                error.message
+            );
+
+            return false;
+        }
+    }
+
+    // ========================================================
+    // API ENDPOINT CHECK
+    // ========================================================
+
     async checkEndpoint(name, endpoint) {
+        // Local runtime checks never make HTTP requests.
+        if (endpoint.type === 'local') {
+            return this.checkLocalEndpoint(name, endpoint);
+        }
+
         const baseURL = this.getBaseURL();
 
         try {
@@ -83,7 +223,9 @@ class StatusMonitor {
                     params: {
                         [queryParam]: endpoint.testUrl
                     },
-                    timeout: 30000,
+
+                    timeout: 20000,
+
                     validateStatus: () => true
                 }
             );
@@ -94,8 +236,12 @@ class StatusMonitor {
             endpoint.responseTime = responseTime;
             endpoint.lastCheck = new Date();
 
-            if (response.status < 200 || response.status >= 300) {
+            if (
+                response.status < 200 ||
+                response.status >= 300
+            ) {
                 endpoint.status = 'offline';
+
                 endpoint.error =
                     data?.result?.error ||
                     data?.error ||
@@ -106,6 +252,7 @@ class StatusMonitor {
 
             if (!this.isSuccessfulResponse(data)) {
                 endpoint.status = 'unknown';
+
                 endpoint.error =
                     data?.result?.error ||
                     data?.result?.message ||
@@ -125,39 +272,62 @@ class StatusMonitor {
             endpoint.lastCheck = new Date();
             endpoint.responseTime = null;
 
-            // ✅ FIXED: Treat 403 Cloudflare blocks as 'unknown' instead of 'offline'
+            const status = error.response?.status;
+            const message = error.message || '';
+
+            // External provider blocks are UNKNOWN,
+            // not proof that our API endpoint is offline.
             if (
-                error.response?.status === 403 || 
-                error.message.includes('403') ||
-                error.message.includes('Network error') ||
-                error.message.includes('ETIMEDOUT')
+                status === 403 ||
+                status === 429 ||
+                message.includes('403') ||
+                message.includes('429') ||
+                message.includes('Network Error') ||
+                message.includes('ETIMEDOUT')
             ) {
-                endpoint.status = 'unknown'; 
-                endpoint.error = 'Blocked by Cloudflare (403) - Works manually';
-            } else {
-                endpoint.status = 'offline';
-                endpoint.error = error.code || error.message || 'Connection failed';
+                endpoint.status = 'unknown';
+
+                endpoint.error =
+                    `External provider unavailable (${status || 'network error'})`;
+
+                return null;
             }
+
+            endpoint.status = 'offline';
+
+            endpoint.error =
+                error.code ||
+                message ||
+                'Connection failed';
 
             return false;
         }
     }
 
+    // ========================================================
+    // CHECK ALL ENDPOINTS
+    // ========================================================
+
     async checkAllEndpoints() {
         if (this.isChecking) {
-            console.log('⏳ Health check already running; skipping.');
+            console.log(
+                '[Health] Check already running; skipping.'
+            );
+
             return;
         }
 
         this.isChecking = true;
 
-        console.log('🔍 Running endpoint health check...');
+        console.log('[Health] Running endpoint checks...');
 
         try {
             const checks = [];
 
             for (const [name, endpoint] of this.endpoints) {
-                checks.push(this.checkEndpoint(name, endpoint));
+                checks.push(
+                    this.checkEndpoint(name, endpoint)
+                );
             }
 
             const results = await Promise.all(checks);
@@ -192,20 +362,22 @@ class StatusMonitor {
             this.lastCheck = new Date();
 
             console.log(
-                `✅ Health check complete: ${onlineCount}/${totalEndpoints} endpoints verified`
+                `[Health] Complete: ${onlineCount}/${totalEndpoints} verified`
             );
 
             console.log(
-                `📊 Online: ${onlineCount} | Offline: ${offlineCount} | Unknown: ${unknownCount}`
+                `[Health] Online: ${onlineCount} | ` +
+                `Offline: ${offlineCount} | ` +
+                `Unknown: ${unknownCount}`
             );
 
             console.log(
-                `📊 Overall Status: ${this.overallStatus}`
+                `[Health] Overall status: ${this.overallStatus}`
             );
 
         } catch (error) {
             console.error(
-                'Health monitor error:',
+                '[Health] Monitor error:',
                 error.message
             );
 
@@ -217,6 +389,10 @@ class StatusMonitor {
         }
     }
 
+    // ========================================================
+    // GET STATUS
+    // ========================================================
+
     getStatus() {
         const endpoints = {};
 
@@ -224,9 +400,11 @@ class StatusMonitor {
             endpoints[name] = {
                 status: data.status,
                 lastCheck: data.lastCheck,
+
                 responseTime: data.responseTime !== null
                     ? `${data.responseTime}ms`
                     : null,
+
                 error: data.error
             };
         }
@@ -239,28 +417,39 @@ class StatusMonitor {
         };
     }
 
+    // ========================================================
+    // IS ACTIVE
+    // ========================================================
+
     isActive() {
         return this.overallStatus === 'active';
     }
 }
 
+// ============================================================
+// INITIALIZE MONITOR
+// ============================================================
+
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// DOWNLOADER ENDPOINTS (6)
+// YOUTUBE RUNTIME ENDPOINTS
+// These do not download videos.
 // ============================================================
 
-statusMonitor.registerEndpoint(
+statusMonitor.registerLocalCheck(
     'YouTube MP3',
-    '/api/download/ytmp3',
-    'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    () => statusMonitor.checkYouTubeRuntime()
 );
 
-statusMonitor.registerEndpoint(
+statusMonitor.registerLocalCheck(
     'YouTube MP4',
-    '/api/download/ytmp4',
-    'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
+    () => statusMonitor.checkYouTubeRuntime()
 );
+
+// ============================================================
+// DOWNLOADER ENDPOINTS
+// ============================================================
 
 statusMonitor.registerEndpoint(
     'TikTok',
@@ -288,7 +477,7 @@ statusMonitor.registerEndpoint(
 );
 
 // ============================================================
-// EPHOTO360 ENDPOINTS (4)
+// EPHOTO360 ENDPOINTS
 // ============================================================
 
 statusMonitor.registerEndpoint(
@@ -323,12 +512,26 @@ statusMonitor.registerEndpoint(
 // HEALTH CHECK SCHEDULE
 // ============================================================
 
-setTimeout(() => {
+// Initial check after the server starts.
+const initialCheck = setTimeout(() => {
     statusMonitor.checkAllEndpoints();
 }, 5000);
 
-setInterval(() => {
+if (typeof initialCheck.unref === 'function') {
+    initialCheck.unref();
+}
+
+// Repeat every five minutes.
+const healthInterval = setInterval(() => {
     statusMonitor.checkAllEndpoints();
 }, 5 * 60 * 1000);
+
+if (typeof healthInterval.unref === 'function') {
+    healthInterval.unref();
+}
+
+// ============================================================
+// EXPORT
+// ============================================================
 
 module.exports = statusMonitor;
