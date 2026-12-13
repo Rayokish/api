@@ -278,13 +278,13 @@ statusMonitor.registerEndpoint(
     'Instagram',
     '/api/download/instagram',
     process.env.HEALTH_INSTAGRAM_URL ||
-    'https://www.instagram.com/p/CGQ0Y1hgwGx/'
+    'https://www.instagram.com/reel/C9bjQfRprHK'
 );
 
 statusMonitor.registerEndpoint(
     'Facebook',
     '/api/download/facebook',
-    'https://www.facebook.com/watch/?v=1011741882036945'
+    'https://www.facebook.com/reel/402579285704851?mibextid=rS40aB7S9Ucbxw6v'
 );
 
 statusMonitor.registerEndpoint(
