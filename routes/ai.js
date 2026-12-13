@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const config = require('../config');
+const axios = require('axios'); // ✅ Added for the health check
 const { gpt, gpt2, gpt4, vision, darkgo } = require('../scrapers/ai');
 
 // 1. GPT
@@ -60,6 +61,27 @@ router.get('/darkgo', async (req, res) => {
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
         res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ✅ HEALTH CHECK ROUTE (Does not use Gemini generation quota)
+router.get('/health', async (req, res) => {
+    try {
+        const apiKey = process.env.GEMINI_API_KEY;
+        if (!apiKey) {
+            return res.status(500).json({ status: 500, success: false, error: "GEMINI_API_KEY is not set" });
+        }
+
+        // Ping Google's free models endpoint to verify the key
+        await axios.get(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, { timeout: 10000 });
+
+        res.json({
+            status: 200,
+            success: true,
+            result: { message: "Google API key is valid" }
+        });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, error: error.message });
     }
 });
 
