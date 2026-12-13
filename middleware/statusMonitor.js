@@ -294,15 +294,8 @@ statusMonitor.registerEndpoint(
 );
 
 // ============================================================
-// EPHOTO360 ENDPOINTS (5)
+// EPHOTO360 ENDPOINTS (4)
 // ============================================================
-
-statusMonitor.registerEndpoint(
-    'Deadpool',
-    '/api/ephoto/text-effect/deadpool',
-    'KISH',
-    'text'
-);
 
 statusMonitor.registerEndpoint(
     '3D Comic',
