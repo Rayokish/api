@@ -2,6 +2,9 @@
 const { execFile } = require("child_process");
 const { promisify } = require("util");
 const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const crypto = require("crypto");
 
 const execFileAsync = promisify(execFile);
 
@@ -48,7 +51,7 @@ function validateInstagramUrl(value) {
     return parsed.toString();
 }
 
-// Safely extract JSON from yt-dlp output.
+// Parse yt-dlp JSON output safely.
 function parseYtDlpJson(output) {
     const text = String(output || "").trim();
 
@@ -56,15 +59,12 @@ function parseYtDlpJson(output) {
         throw new Error("yt-dlp returned empty output");
     }
 
-    // Normal JSON response.
     try {
         return JSON.parse(text);
     } catch {}
 
-    // Recover JSON if non-JSON lines appear before or after it.
-    const lines = text.split(/\r?\n/);
-
-    for (const line of lines) {
+    // Try individual output lines.
+    for (const line of text.split(/\r?\n/)) {
         const trimmed = line.trim();
 
         if (!trimmed.startsWith("{")) continue;
@@ -74,7 +74,7 @@ function parseYtDlpJson(output) {
         } catch {}
     }
 
-    // Try the first complete JSON object in the output.
+    // Try extracting a complete JSON object.
     const start = text.indexOf("{");
     const end = text.lastIndexOf("}");
 
@@ -84,7 +84,6 @@ function parseYtDlpJson(output) {
         } catch {}
     }
 
-    // Never log raw output because it may contain sensitive URLs.
     console.error("[Instagram] JSON parsing failed");
     console.error(
         "[Instagram] Output preview:",
@@ -92,7 +91,7 @@ function parseYtDlpJson(output) {
     );
 
     throw new Error(
-        "Instagram returned invalid JSON. Check whether Instagram returned a login or challenge page."
+        "Instagram returned invalid JSON. Check Instagram authentication or access restrictions."
     );
 }
 
@@ -103,11 +102,14 @@ function getBestFormat(item) {
         ...(item.formats || [])
     ];
 
+    // Prefer combined audio and video.
     const combined = formats
         .filter(f =>
             f.url &&
-            f.vcodec && f.vcodec !== "none" &&
-            f.acodec && f.acodec !== "none"
+            f.vcodec &&
+            f.vcodec !== "none" &&
+            f.acodec &&
+            f.acodec !== "none"
         )
         .sort((a, b) =>
             (b.height || 0) - (a.height || 0)
@@ -115,6 +117,7 @@ function getBestFormat(item) {
 
     if (combined.length) return combined[0];
 
+    // Video-only fallback.
     const videos = formats
         .filter(f =>
             f.url &&
@@ -127,6 +130,7 @@ function getBestFormat(item) {
 
     if (videos.length) return videos[0];
 
+    // Image formats.
     const images = formats.filter(f =>
         f.url &&
         IMAGE_EXTENSIONS.includes(
@@ -136,6 +140,7 @@ function getBestFormat(item) {
 
     if (images.length) return images[0];
 
+    // Direct media URL.
     if (
         item.url &&
         (
@@ -188,7 +193,7 @@ function normalizeMedia(item) {
     };
 }
 
-// Convert errors into readable messages.
+// Convert yt-dlp errors into readable messages.
 function getErrorMessage(error) {
     const stderr = String(error.stderr || "").trim();
     const message = `${error.message || ""}\n${stderr}`;
@@ -217,6 +222,10 @@ function getErrorMessage(error) {
         return "Instagram cookies file could not be loaded. Check your Render Secret File.";
     }
 
+    if (/read-only file system|permission denied/i.test(message)) {
+        return "Unable to create a writable temporary cookies file.";
+    }
+
     if (/private|not available|does not exist|unavailable/i.test(message)) {
         return "Instagram media is private or unavailable.";
     }
@@ -235,8 +244,10 @@ function getErrorMessage(error) {
     return diagnostic || error.message || "Instagram extraction failed";
 }
 
-// Main downloader.
+// Main Instagram downloader.
 async function instaDl(url) {
+    let temporaryCookiesFile = null;
+
     try {
         if (!url) {
             throw new Error("URL parameter is required");
@@ -247,23 +258,10 @@ async function instaDl(url) {
 
         console.log("[Instagram] Extraction started");
         console.log("[Instagram] yt-dlp:", YTDLP_PATH);
-        console.log("[Instagram] Cookies configured:", Boolean(cookiesFile));
-
-        if (cookiesFile) {
-            const exists = fs.existsSync(cookiesFile);
-
-            console.log("[Instagram] Cookies file exists:", exists);
-
-            if (!exists) {
-                throw new Error(
-                    "Instagram cookies file not found. Check Render Secret Files."
-                );
-            }
-
-            if (!fs.statSync(cookiesFile).isFile()) {
-                throw new Error("Instagram cookies path is not a file.");
-            }
-        }
+        console.log(
+            "[Instagram] Cookies configured:",
+            Boolean(cookiesFile)
+        );
 
         const args = [
             "--dump-single-json",
@@ -273,12 +271,39 @@ async function instaDl(url) {
             "--no-progress",
             "--socket-timeout", "25",
             "--retries", "2",
-            "--extractor-retries", "2",
-            "--playlist-end", String(MAX_MEDIA_ITEMS)
+            "--extractor-retries", "2"
         ];
 
+        // Render Secret Files are read-only.
+        // Copy to writable temporary storage.
         if (cookiesFile) {
-            args.push("--cookies", cookiesFile);
+            if (!fs.existsSync(cookiesFile)) {
+                throw new Error(
+                    "Instagram Secret File does not exist. Check Render configuration."
+                );
+            }
+
+            if (!fs.statSync(cookiesFile).isFile()) {
+                throw new Error(
+                    "Instagram cookies path is not a regular file."
+                );
+            }
+
+            temporaryCookiesFile = path.join(
+                os.tmpdir(),
+                `instagram-cookies-${process.pid}-${crypto.randomBytes(8).toString("hex")}.txt`
+            );
+
+            fs.copyFileSync(cookiesFile, temporaryCookiesFile);
+
+            // Restrict access to the temporary credentials.
+            fs.chmodSync(temporaryCookiesFile, 0o600);
+
+            console.log("[Instagram] Cookies file copied to temporary storage");
+
+            args.push("--cookies", temporaryCookiesFile);
+        } else {
+            console.warn("[Instagram] No cookies file configured");
         }
 
         args.push(validUrl);
@@ -353,6 +378,20 @@ async function instaDl(url) {
         console.error("[Instagram Downloader]", message);
 
         throw new Error(message);
+
+    } finally {
+        // Always remove temporary credentials.
+        if (temporaryCookiesFile) {
+            try {
+                if (fs.existsSync(temporaryCookiesFile)) {
+                    fs.unlinkSync(temporaryCookiesFile);
+                }
+            } catch {
+                console.warn(
+                    "[Instagram] Temporary cookies cleanup failed"
+                );
+            }
+        }
     }
 }
 
