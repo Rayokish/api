@@ -3,7 +3,8 @@ const cheerio = require('cheerio');
 
 async function comic3dEffect(text) {
     try {
-        const url = 'https://en.ephoto360.com/create-online-3d-comic-style-text-effects.html';
+        // ✅ Using the correct URL with the numbers at the end
+        const url = 'https://en.ephoto360.com/create-online-3d-comic-style-text-effects-817.html';
         
         const { data } = await axios.get(url, {
             headers: {
@@ -13,9 +14,10 @@ async function comic3dEffect(text) {
         
         const $ = cheerio.load(data);
         
-        let token = $('input[name="_token"]').val();
+        // Try to find the CSRF token
+        let token = $('input[name="_token"]').val() || $('input[name="token"]').val();
 
-        if (!token) throw new Error('Could not find token');
+        if (!token) throw new Error('Could not find token on the page');
 
         const formData = new URLSearchParams();
         formData.append('text', text);
@@ -32,9 +34,10 @@ async function comic3dEffect(text) {
 
         const $$ = cheerio.load(response.data);
         
-        let imageUrl = $$('.btn-download').attr('href');
+        // Ephoto sometimes puts the link in .btn-download or a generic download button
+        let imageUrl = $$('.btn-download').attr('href') || $$('a[href*=".jpg"]').attr('href');
 
-        if (!imageUrl) throw new Error('Could not extract image URL');
+        if (!imageUrl) throw new Error('Could not extract image URL from the response');
 
         if (!imageUrl.startsWith('http')) {
             imageUrl = 'https://en.ephoto360.com' + imageUrl;
