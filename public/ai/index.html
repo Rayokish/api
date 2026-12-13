@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>KISH API | AI DOCS</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Kish API AI Endpoints">
+    <link href="https://telegra.ph/file/a2404cf4912a775f17164.jpg" rel="icon">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <style>
+        :root {
+            --primary: #00ff88;
+            --secondary: #00cc66;
+            --dark: #0a0a1a;
+            --light: #ffffff;
+            --sidebar-width: 280px;
+        }
+        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { overflow-x: hidden; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--dark);
+            color: var(--light);
+            margin: 0; padding: 0;
+            min-height: 100vh;
+            display: flex;
+            position: relative;
+            overflow-x: hidden;
+        }
+        
+        #particles-js {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
+            background: radial-gradient(circle at center, rgba(0, 30, 20, 0.9) 0%, var(--dark) 100%);
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: rgba(10, 10, 30, 0.95);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(0, 255, 136, 0.2);
+            border-radius: 0 15px 15px 0;
+            height: 100vh;
+            position: fixed;
+            z-index: 1000;
+            overflow-y: auto;
+            padding-bottom: 80px;
+            scrollbar-width: none;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+        }
+        .sidebar.active { transform: translateX(0); }
+        .sidebar::-webkit-scrollbar { width: 0; }
+        
+        .sidebar-close { position: absolute; top: 15px; right: 15px; color: var(--light); font-size: 1.5rem; cursor: pointer; transition: 0.3s; display: block !important; }
+        .sidebar-close:hover { color: var(--primary); transform: rotate(90deg); }
+        
+        .profile { padding: 30px 20px 20px; display: flex; align-items: center; border-bottom: 1px solid rgba(0, 255, 136, 0.2); }
+        .profile-img { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--primary); object-fit: cover; aspect-ratio: 1; margin-right: 15px; }
+        .profile-info h5 { margin: 0; font-size: 1rem; }
+        .profile-info p { margin: 0; color: rgba(255,255,255,0.6); font-size: 0.8rem; }
+        
+        .nav-menu { padding: 20px 0; }
+        .nav-item { display: flex; align-items: center; padding: 12px 20px; color: rgba(255,255,255,0.8); text-decoration: none; transition: 0.3s; position: relative; }
+        .nav-item:hover, .nav-item.active { color: var(--primary); background: rgba(0,255,136,0.1); }
+        .nav-item i { font-size: 1.2rem; margin-right: 10px; width: 24px; text-align: center; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .nav-item::before { content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 100%; background: var(--primary); transform: scaleY(0); transition: 0.3s; }
+        .nav-item:hover::before, .nav-item.active::before { transform: scaleY(1); }
+        
+        /* Main */
+        .main-content { margin-left: 0; flex: 1; padding-top: 70px; transition: 0.3s; width: 100%; }
+        .top-nav { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: rgba(10,10,30,0.95); backdrop-filter: blur(10px); box-shadow: 0 2px 10px rgba(0,0,0,0.3); border-radius: 0 0 25px 25px; z-index: 900; }
+        .menu-toggle { font-size: 1.5rem; color: var(--primary); cursor: pointer; }
+        .nav-left { display: flex; align-items: center; gap: 10px; }
+        .nav-logo { width: 25px; height: 25px; border-radius: 50%; border: 2px solid var(--primary); }
+        .page-title { font-size: 1.2rem; margin: 0; }
+        
+        /* Table */
+        .dashboard-section { background: rgba(20,20,40,0.6); border-radius: 15px; padding: 20px; margin: 20px; box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(0,255,136,0.2); }
+        .section-title { font-size: 1.2rem; color: var(--primary); margin: 0; display: flex; align-items: center; }
+        .section-title i { margin-right: 10px; }
+        
+        .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+        .table { width: 100%; border-collapse: separate; border-spacing: 0; color: var(--light); min-width: 600px; }
+        .table thead th { background: rgba(0,255,136,0.1); color: var(--primary); font-weight: 600; padding: 15px; text-align: left; border-bottom: 2px solid rgba(0,255,136,0.3); }
+        .table tbody tr { transition: background 0.2s ease; }
+        .table tbody tr:hover { background: rgba(0,255,136,0.1); }
+        .table tbody td { padding: 15px; border-bottom: 1px solid rgba(0,255,136,0.1); vertical-align: middle; }
+        
+        .endpoint-name { font-weight: bold; margin-bottom: 2px; }
+        .endpoint-method { background: rgba(0,255,136,0.1); color: var(--primary); padding: 3px 8px; border-radius: 4px; font-size: 0.8rem; font-family: monospace; display: inline-block; margin-top: 4px; }
+        
+        .btn { padding: 8px 15px; border-radius: 8px; font-weight: 500; transition: 0.3s; border: none; display: inline-flex; align-items: center; justify-content: center; }
+        .btn i { margin-right: 5px; }
+        
+        .btn-success { background: rgba(0,200,83,0.2); color: #00c853; border: 1px solid #00c853; animation: blink 1.5s infinite ease-in-out; }
+        .btn-inactive { background: rgba(255,56,96,0.2); color: #ff3860; border: 1px solid #ff3860; }
+        .btn-checking { background: rgba(255,170,0,0.2); color: #ffaa00; border: 1px solid #ffaa00; }
+        
+        @keyframes blink { 0%,100% { opacity: 1; box-shadow: 0 0 0 rgba(0,200,83,0); } 50% { opacity: 0.7; box-shadow: 0 0 10px rgba(0,200,83,0.5); } }
+        
+        .btn-primary { background: linear-gradient(135deg, var(--primary), var(--secondary), var(--primary)); background-size: 200% auto; color: var(--dark); font-weight: bold; border: none; animation: pulse 2s infinite, shimmer 3s linear infinite; }
+        .btn-primary:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 5px 20px rgba(0,255,136,0.5); }
+        
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0,255,136,0.4); } 70% { box-shadow: 0 0 0 12px rgba(0,255,136,0); } 100% { box-shadow: 0 0 0 0 rgba(0,255,136,0); } }
+        @keyframes shimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+        
+        /* Modal */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); display: flex; justify-content: center; align-items: center; z-index: 2000; opacity: 0; visibility: hidden; transition: 0.3s; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-container { background: rgba(20,20,40,0.95); border-radius: 15px; width: 90%; max-width: 600px; max-height: 80vh; overflow: hidden; box-shadow: 0 10px 30px rgba(0,255,136,0.3); border: 1px solid rgba(0,255,136,0.3); transform: translateY(20px); transition: 0.3s; }
+        .modal-overlay.active .modal-container { transform: translateY(0); }
+        .modal-header { padding: 15px 20px; background: rgba(0,255,136,0.1); border-bottom: 1px solid rgba(0,255,136,0.2); display: flex; justify-content: space-between; align-items: center; }
+        .modal-title { margin: 0; color: var(--primary); font-size: 1.2rem; }
+        .modal-close { background: none; border: none; color: var(--light); font-size: 1.5rem; cursor: pointer; }
+        .modal-body { padding: 20px; overflow-y: auto; max-height: 60vh; }
+        
+        .endpoint-url { background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px 15px; margin-bottom: 20px; font-family: monospace; display: flex; justify-content: space-between; align-items: center; }
+        .endpoint-url span { overflow-x: auto; white-space: nowrap; margin-right: 10px; }
+        .btn-copy-url { background: rgba(0,255,136,0.1); color: var(--primary); border: 1px solid var(--primary); padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+        
+        .form-group { margin-bottom: 15px; }
+        .form-label { display: block; margin-bottom: 5px; color: var(--primary); font-size: 0.9rem; }
+        .form-control { width: 100%; padding: 10px 15px; background: rgba(0,0,0,0.3); border: 1px solid rgba(0,255,136,0.2); border-radius: 8px; color: var(--light); }
+        .form-control:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 10px rgba(0,255,136,0.3); }
+        
+        .btn-test { display: block; margin-left: auto; background: linear-gradient(135deg, var(--primary), var(--secondary)); color: var(--dark); font-weight: bold; padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; }
+        
+        .response-container { margin-top: 20px; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 15px; display: none; }
+        .response-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        .response-title { margin: 0; color: var(--primary); font-size: 1rem; }
+        .btn-copy { background: rgba(0,255,136,0.1); color: var(--primary); border: 1px solid var(--primary); padding: 5px 10px; border-radius: 5px; cursor: pointer; }
+        .response-content { font-family: monospace; white-space: pre-wrap; color: var(--light); font-size: 0.9rem; max-height: 250px; overflow: auto; }
+        
+        .footer { text-align: center; padding: 25px 20px; color: rgba(255,255,255,0.5); font-size: 0.85rem; border-top: 1px solid rgba(0,255,136,0.1); margin-top: 40px; }
+        
+        @media (min-width: 992px) {
+            .main-content { margin-left: var(--sidebar-width); }
+            .sidebar { transform: translateX(0); }
+            .menu-toggle { display: none; }
+        }
+        @media (max-width: 768px) {
+            #particles-js { display: none !important; }
+            .sidebar, .top-nav { backdrop-filter: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="particles-js"></div>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-close">&times;</div>
+        <div class="profile">
+            <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish" class="profile-img">
+            <div class="profile-info">
+                <h5>Kish API</h5>
+                <p>Made with love 🌍</p>
+            </div>
+        </div>
+        <div class="nav-menu">
+            <a href="/" class="nav-item"><i class="fas fa-tachometer-alt"></i><span>Home</span></a>
+            <a href="/ai" class="nav-item active"><i class="fas fa-robot"></i><span>AI</span></a>
+            <a href="/fun" class="nav-item"><i class="fas fa-gamepad"></i><span>Fun</span></a>
+            <a href="/tools" class="nav-item"><i class="fas fa-tools"></i><span>Tools</span></a>
+            <a href="/ephoto" class="nav-item"><i class="fas fa-image"></i><span>Ephoto360</span></a>
+            <a href="/downloader" class="nav-item"><i class="fas fa-download"></i><span>Downloader</span></a>
+            <a href="/docs" class="nav-item"><i class="fas fa-book"></i><span>Documentation</span></a>
+            <a href="/changelog" class="nav-item"><i class="fas fa-history"></i><span>Api Changelog</span></a>
+            <a href="/contact" class="nav-item"><i class="fas fa-id-card"></i><span>Pricing/Contact</span></a>
+        </div>
+    </div>
+
+    <!-- Main -->
+    <div class="main-content">
+        <div class="top-nav">
+            <div class="nav-left">
+                <div class="menu-toggle"><i class="fas fa-bars"></i></div>
+                <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Logo" class="nav-logo">
+                <h2 class="page-title">KISH APIs</h2>
+            </div>
+        </div>
+
+        <!-- AI Endpoints Table -->
+        <div class="dashboard-section">
+            <div class="section-header">
+                <h3 class="section-title"><i class="fas fa-robot"></i> AI Api Endpoints</h3>
+            </div>
+            
+            <div class="table-container">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>SN</th>
+                            <th>ENDPOINT</th>
+                            <th>DESCRIPTION</th>
+                            <th>REQUIRED</th>
+                            <th>STATUS</th>
+                            <th>ACTION</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 1. Kish GPT -->
+                        <tr>
+                            <td data-label="SN">1</td>
+                            <td data-label="ENDPOINT">
+                                <div class="endpoint-name">Kish GPT</div>
+                                <div class="endpoint-method">GET, JSON</div>
+                            </td>
+                            <td data-label="DESCRIPTION">Standard GPT model for general chat</td>
+                            <td data-label="REQUIRED">apikey, q</td>
+                            <td data-label="STATUS">
+                                <button type="button" class="btn btn-warning" data-status-key="Kish GPT"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
+                            </td>
+                            <td data-label="ACTION">
+                                <button class="btn btn-primary test-btn" data-endpoint="gpt" data-params='{"q":"Hello, what is your name?"}'><i class="fas fa-bolt"></i> Test</button>
+                            </td>
+                        </tr>
+                        
+                        <!-- 2. Kish GPT-2 -->
+                        <tr>
+                            <td data-label="SN">2</td>
+                            <td data-label="ENDPOINT">
+                                <div class="endpoint-name">Kish GPT-2</div>
+                                <div class="endpoint-method">GET, JSON</div>
+                            </td>
+                            <td data-label="DESCRIPTION">Memory-based AI (remembers context)</td>
+                            <td data-label="REQUIRED">apikey, q, user</td>
+                            <td data-label="STATUS">
+                                <button type="button" class="btn btn-warning" data-status-key="Kish GPT-2"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
+                            </td>
+                            <td data-label="ACTION">
+                                <button class="btn btn-primary test-btn" data-endpoint="gpt2" data-params='{"q":"My name is Kish","user":"test-user"}'><i class="fas fa-bolt"></i> Test</button>
+                            </td>
+                        </tr>
+
+                        <!-- 3. Kish GPT-4 -->
+                        <tr>
+                            <td data-label="SN">3</td>
+                            <td data-label="ENDPOINT">
+                                <div class="endpoint-name">Kish GPT-4</div>
+                                <div class="endpoint-method">GET, JSON</div>
+                            </td>
+                            <td data-label="DESCRIPTION">Advanced GPT-4 model for complex reasoning</td>
+                            <td data-label="REQUIRED">apikey, q</td>
+                            <td data-label="STATUS">
+                                <button type="button" class="btn btn-warning" data-status-key="Kish GPT-4"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
+                            </td>
+                            <td data-label="ACTION">
+                                <button class="btn btn-primary test-btn" data-endpoint="gpt4" data-params='{"q":"Explain quantum computing"}'><i class="fas fa-bolt"></i> Test</button>
+                            </td>
+                        </tr>
+
+                        <!-- 4. Kish Vision -->
+                        <tr>
+                            <td data-label="SN">4</td>
+                            <td data-label="ENDPOINT">
+                                <div class="endpoint-name">Kish Vision</div>
+                                <div class="endpoint-method">GET, JSON</div>
+                            </td>
+                            <td data-label="DESCRIPTION">Image recognition and description</td>
+                            <td data-label="REQUIRED">apikey, url</td>
+                            <td data-label="STATUS">
+                                <button type="button" class="btn btn-warning" data-status-key="Kish Vision"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
+                            </td>
+                            <td data-label="ACTION">
+                                <button class="btn btn-primary test-btn" data-endpoint="vision" data-params='{"url":"https://i.imgur.com/2rB1M5k.jpeg"}'><i class="fas fa-bolt"></i> Test</button>
+                            </td>
+                        </tr>
+
+                        <!-- 5. Kish DarkGo -->
+                        <tr>
+                            <td data-label="SN">5</td>
+                            <td data-label="ENDPOINT">
+                                <div class="endpoint-name">Kish DarkGo</div>
+                                <div class="endpoint-method">GET, JSON</div>
+                            </td>
+                            <td data-label="DESCRIPTION">Instant answers from DuckDuckGo</td>
+                            <td data-label="REQUIRED">apikey, q</td>
+                            <td data-label="STATUS">
+                                <button type="button" class="btn btn-warning" data-status-key="Kish DarkGo"><i class="fas fa-circle-notch fa-spin"></i> Checking...</button>
+                            </td>
+                            <td data-label="ACTION">
+                                <button class="btn btn-primary test-btn" data-endpoint="darkgo" data-params='{"q":"What is the capital of France"}'><i class="fas fa-bolt"></i> Test</button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>&copy; 2024-<script>document.write(new Date().getFullYear())</script> <a href="/" style="color:var(--primary);text-decoration:none;">Kish Tech</a>. All rights reserved.</p>
+        </div>
+    </div>
+
+    <!-- Test Modal -->
+    <div class="modal-overlay" id="testModal">
+        <div class="modal-container">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-bolt"></i> Test Endpoint</h3>
+                <button class="modal-close" id="modalClose">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="endpoint-url" id="endpointUrlContainer">
+                    <span id="endpointUrl"></span>
+                    <button class="btn-copy-url" id="copyEndpointUrl"><i class="fas fa-copy"></i></button>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="apiKey">ApiKey</label>
+                    <input type="text" class="form-control" id="apiKey" value="kish" readonly>
+                </div>
+                <div id="dynamicFields"></div>
+                <button class="btn-test" id="executeTest"><i class="fas fa-play"></i> Test Endpoint</button>
+                <div class="response-container" id="responseContainer">
+                    <div class="response-header">
+                        <h4 class="response-title">Server Response</h4>
+                        <button class="btn-copy" id="copyResponse"><i class="fas fa-copy"></i></button>
+                    </div>
+                    <pre class="response-content" id="responseContent"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Particles
+        particlesJS("particles-js", {
+            particles: {
+                number: { value: 40, density: { enable: true, value_area: 800 } },
+                color: { value: "#00ff88" },
+                shape: { type: "circle" },
+                opacity: { value: 0.3 },
+                size: { value: 2, random: true },
+                line_linked: { enable: true, distance: 150, color: "#00ff88", opacity: 0.2, width: 1 },
+                move: { enable: true, speed: 1.5 }
+            }
+        });
+
+        // Sidebar
+        const sidebar = document.querySelector('.sidebar');
+        document.querySelector('.menu-toggle').addEventListener('click', () => sidebar.classList.add('active'));
+        document.querySelector('.sidebar-close').addEventListener('click', () => sidebar.classList.remove('active'));
+
+        // ============================================================
+        // LIVE STATUS LOGIC
+        // ============================================================
+        const STATUS_CLASSES = { online: 'btn btn-success', offline: 'btn btn-inactive', unknown: 'btn btn-warning' };
+        const STATUS_ICONS = { online: '<i class="fas fa-check-circle"></i> Active', offline: '<i class="fas fa-times-circle"></i> Offline', unknown: '<i class="fas fa-circle-notch fa-spin"></i> Checking...' };
+
+        async function refreshStatuses() {
+            try {
+                const res = await fetch('/status', { cache: 'no-store' });
+                const data = await res.json();
+                const endpoints = data?.api?.endpoints || {};
+
+                document.querySelectorAll('[data-status-key]').forEach(btn => {
+                    const key = btn.getAttribute('data-status-key');
+                    const ep = endpoints[key];
+                    const status = ep ? ep.status : 'unknown';
+
+                    btn.className = STATUS_CLASSES[status] || STATUS_CLASSES.unknown;
+                    btn.innerHTML = STATUS_ICONS[status] || STATUS_ICONS.unknown;
+                });
+            } catch (err) {
+                console.error('Status fetch failed');
+            }
+        }
+        refreshStatuses();
+        setInterval(refreshStatuses, 30000);
+
+        // ============================================================
+        // TEST MODAL LOGIC
+        // ============================================================
+        const testModal = document.getElementById('testModal');
+        const modalClose = document.getElementById('modalClose');
+        const executeTest = document.getElementById('executeTest');
+        const responseContainer = document.getElementById('responseContainer');
+        const responseContent = document.getElementById('responseContent');
+        const copyResponse = document.getElementById('copyResponse');
+        const apiKeyInput = document.getElementById('apiKey');
+        const dynamicFields = document.getElementById('dynamicFields');
+        const endpointUrl = document.getElementById('endpointUrl');
+        const copyEndpointUrl = document.getElementById('copyEndpointUrl');
+
+        let currentEndpoint = '';
+        let currentParams = {};
+
+        document.querySelectorAll('.test-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                currentEndpoint = btn.dataset.endpoint;
+                currentParams = JSON.parse(btn.dataset.params);
+
+                dynamicFields.innerHTML = '';
+                for (const key in currentParams) {
+                    const group = document.createElement('div');
+                    group.className = 'form-group';
+                    group.innerHTML = `
+                        <label class="form-label">${key.charAt(0).toUpperCase() + key.slice(1)}</label>
+                        <input type="text" class="form-control" id="${key}" value="${currentParams[key]}">
+                    `;
+                    dynamicFields.appendChild(group);
+                }
+
+                updateEndpointUrl();
+                responseContainer.style.display = 'none';
+                responseContent.textContent = '';
+                testModal.classList.add('active');
+            });
+        });
+
+        modalClose.addEventListener('click', () => testModal.classList.remove('active'));
+
+        function updateEndpointUrl() {
+            const params = { apikey: apiKeyInput.value };
+            document.querySelectorAll('#dynamicFields .form-control').forEach(input => {
+                params[input.id] = input.value;
+            });
+            const query = new URLSearchParams(params).toString();
+            endpointUrl.textContent = `${window.location.origin}/api/ai/${currentEndpoint}?${query}`;
+        }
+
+        document.addEventListener('input', e => {
+            if (e.target.classList.contains('form-control')) updateEndpointUrl();
+        });
+
+        executeTest.addEventListener('click', async () => {
+            const params = { apikey: apiKeyInput.value };
+            document.querySelectorAll('#dynamicFields .form-control').forEach(input => {
+                params[input.id] = input.value;
+            });
+            const query = new URLSearchParams(params).toString();
+            const url = `${window.location.origin}/api/ai/${currentEndpoint}?${query}`;
+
+            executeTest.disabled = true;
+            executeTest.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+            responseContainer.style.display = 'block';
+            responseContent.textContent = 'Fetching response...';
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+                responseContent.textContent = JSON.stringify(data, null, 2);
+            } catch (err) {
+                responseContent.textContent = `Error: ${err.message}`;
+            } finally {
+                executeTest.disabled = false;
+                executeTest.innerHTML = '<i class="fas fa-play"></i> Test Endpoint';
+            }
+        });
+
+        copyEndpointUrl.addEventListener('click', () => {
+            navigator.clipboard.writeText(endpointUrl.textContent);
+        });
+
+        copyResponse.addEventListener('click', () => {
+            navigator.clipboard.writeText(responseContent.textContent);
+        });
+    </script>
+</body>
+</html>
