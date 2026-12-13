@@ -127,16 +127,6 @@
         }
         .nav-item:hover::before { transform: scaleY(1); }
 
-        .nav-badge {
-            margin-left: auto;
-            background: var(--primary);
-            color: var(--dark);
-            padding: 2px 8px;
-            border-radius: 10px;
-            font-size: 0.7rem;
-            font-weight: bold;
-        }
-
         .nav-submenu { display: none; flex-direction: column; overflow: hidden; transition: all 0.3s ease; }
         .nav-submenu.open { display: flex; }
         .nav-submenu a {
@@ -831,14 +821,14 @@
             </div>
         </div>
         <div class="nav-menu">
-            <a href="./index.html" class="nav-item">
+            <a href="/" class="nav-item">
                 <i class="fas fa-tachometer-alt"></i><span>Home</span>
             </a>
-            <a href="../ai" class="nav-item"><i class="fas fa-robot"></i><span>AI</span></a>
-            <a href="../fun" class="nav-item"><i class="fas fa-gamepad"></i><span>Fun</span></a>
-            <a href="../tools" class="nav-item"><i class="fas fa-tools"></i><span>Tools</span></a>
-            <a href="../anime" class="nav-item"><i class="fas fa-star"></i><span>Anime</span></a>
-            <a href="../search" class="nav-item"><i class="fas fa-search"></i><span>Search</span></a>
+            <a href="/ai" class="nav-item"><i class="fas fa-robot"></i><span>AI</span></a>
+            <a href="/fun" class="nav-item"><i class="fas fa-gamepad"></i><span>Fun</span></a>
+            <a href="/tools" class="nav-item"><i class="fas fa-tools"></i><span>Tools</span></a>
+            <a href="/anime" class="nav-item"><i class="fas fa-star"></i><span>Anime</span></a>
+            <a href="/search" class="nav-item"><i class="fas fa-search"></i><span>Search</span></a>
             <a href="/sports" class="nav-item nav-dropdown-toggle" data-target="sports">
                 <i class="fas fa-futbol"></i><span>Sports</span><i class="fas fa-chevron-down"></i>
             </a>
@@ -848,8 +838,8 @@
                 <a href="/sports/#sports-basketball"><i class="fas fa-chevron-right"></i> Basketball</a>
                 <a href="/sports/#sports-livestream"><i class="fas fa-chevron-right"></i> Live Stream</a>
             </div>
-            <a href="../stalker" class="nav-item"><i class="fas fa-globe"></i><span>Stalker</span></a>
-            <a href="../checker" class="nav-item"><i class="fas fa-key"></i><span>Checker</span></a>
+            <a href="/stalker" class="nav-item"><i class="fas fa-globe"></i><span>Stalker</span></a>
+            <a href="/checker" class="nav-item"><i class="fas fa-key"></i><span>Checker</span></a>
             <a href="/tempgen" class="nav-item nav-dropdown-toggle" data-target="tempgen">
                 <i class="fas fa-envelope"></i><span>TempGen</span><i class="fas fa-chevron-down"></i>
             </a>
@@ -859,23 +849,23 @@
                 <a href="/tempgen/#tempgen-v2"><i class="fas fa-chevron-right"></i> TempMail v2</a>
                 <a href="/tempgen/#tempgen-sms"><i class="fas fa-chevron-right"></i> TempNumber</a>
             </div>
-            <a href="../shortener" class="nav-item"><i class="fas fa-link"></i><span>Shortener</span></a>
+            <a href="/shortener" class="nav-item"><i class="fas fa-link"></i><span>Shortener</span></a>
             <a href="#" class="nav-item nav-dropdown-toggle open" data-target="ephoto">
                 <i class="fas fa-image"></i><span>Ephoto360</span><i class="fas fa-chevron-down"></i>
             </a>
             <div class="nav-submenu ephoto-submenu open">
-                <a href="./ephoto.html"><i class="fas fa-th"></i> All Effects</a>
-                <a href="./ephoto.html#ep-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
-                <a href="./ephoto.html#ep-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
-                <a href="./ephoto.html#ep-triple-text"><i class="fas fa-chevron-right"></i> Triple Text</a>
+                <a href="/ephoto"><i class="fas fa-th"></i> All Effects</a>
+                <a href="/ephoto#ep-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
+                <a href="/ephoto#ep-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
+                <a href="/ephoto#ep-triple-text"><i class="fas fa-chevron-right"></i> Triple Text</a>
             </div>
             <a href="#" class="nav-item nav-dropdown-toggle" data-target="textpro">
                 <i class="fas fa-font"></i><span>TextPro.me</span><i class="fas fa-chevron-down"></i>
             </a>
             <div class="nav-submenu textpro-submenu">
-                <a href="../textpro"><i class="fas fa-th"></i> All Effects</a>
-                <a href="../textpro#tp-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
-                <a href="../textpro#tp-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
+                <a href="/textpro"><i class="fas fa-th"></i> All Effects</a>
+                <a href="/textpro#tp-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
+                <a href="/textpro#tp-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
             </div>
             <a href="#" class="nav-item nav-dropdown-toggle" data-target="photofunia">
                 <i class="fas fa-camera-retro"></i><span>PhotoFunia</span><i class="fas fa-chevron-down"></i>
@@ -886,10 +876,10 @@
                 <a href="/photofunia/#pf-text-only"><i class="fas fa-chevron-right"></i> Text Only</a>
                 <a href="/photofunia/#pf-image-text"><i class="fas fa-chevron-right"></i> Image + Text</a>
             </div>
-            <a href="./downloader.html" class="nav-item"><i class="fas fa-download"></i><span>Downloader</span></a>
-            <a href="../docs" class="nav-item"><i class="fas fa-book"></i><span>Documentation</span></a>
-            <a href="../changelog" class="nav-item"><i class="fas fa-history"></i><span>Api Changelog</span></a>
-            <a href="../contact" class="nav-item"><i class="fas fa-id-card"></i><span>Pricing/Contact</span></a>
+            <a href="/downloader" class="nav-item"><i class="fas fa-download"></i><span>Downloader</span></a>
+            <a href="/docs" class="nav-item"><i class="fas fa-book"></i><span>Documentation</span></a>
+            <a href="/changelog" class="nav-item"><i class="fas fa-history"></i><span>Api Changelog</span></a>
+            <a href="/contact" class="nav-item"><i class="fas fa-id-card"></i><span>Pricing/Contact</span></a>
         </div>
     </div>
 
@@ -924,7 +914,7 @@
             </div>
             <div class="try-form">
                 <select class="try-select" id="effectSelect">
-                    <option value="deadpool">Deadpool Logo</option>
+                    <!-- ✅ Deadpool removed -->
                     <option value="comic-3d">3D Comic Style</option>
                     <option value="dragon-ball">Dragon Ball Style</option>
                     <option value="silver-3d">Glossy Silver 3D</option>
@@ -985,20 +975,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr>
-                            <td data-label="ENDPOINT">
-                                <div class="endpoint-name">Deadpool Logo</div>
-                                <div class="endpoint-method">GET, JSON</div>
-                            </td>
-                            <td data-label="DESCRIPTION">Create text in Deadpool logo style</td>
-                            <td data-label="REQUIRED">text</td>
-                            <td data-label="STATUS">
-                                <div class="status-actions">
-                                    <button type="button" class="btn btn-success" id="status-deadpool"><i class="fas fa-check-circle"></i> Active</button>
-                                    <button class="btn btn-primary test-btn" data-endpoint="deadpool" data-params='{"text":"KISH"}'><i class="fas fa-bolt"></i> Test</button>
-                                </div>
-                            </td>
-                        </tr>
+                        <!-- ✅ Deadpool Row Removed -->
                         <tr>
                             <td data-label="ENDPOINT">
                                 <div class="endpoint-name">3D Comic Style</div>
@@ -1361,7 +1338,8 @@
                 const badge = document.getElementById('apiStatusBadge');
 
                 if (data.api && data.api.endpoints) {
-                    const ephotoEndpoints = ['Deadpool', '3D Comic', 'Dragon Ball', 'Silver 3D', 'Colorful Neon'];
+                    // ✅ Removed Deadpool from the list
+                    const ephotoEndpoints = ['3D Comic', 'Dragon Ball', 'Silver 3D', 'Colorful Neon'];
                     let allOnline = true;
                     let anyOnline = false;
 
@@ -1370,8 +1348,7 @@
                         if (endpoint) {
                             const status = endpoint[1].status;
                             let btnId = '';
-                            if (name.includes('Deadpool')) btnId = 'status-deadpool';
-                            else if (name.includes('3D Comic')) btnId = 'status-comic-3d';
+                            if (name.includes('3D Comic')) btnId = 'status-comic-3d';
                             else if (name.includes('Dragon Ball')) btnId = 'status-dragon-ball';
                             else if (name.includes('Silver 3D')) btnId = 'status-silver-3d';
                             else if (name.includes('Colorful Neon')) btnId = 'status-colorful-neon';
