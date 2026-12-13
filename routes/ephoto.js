@@ -2,17 +2,17 @@ const express = require('express');
 const router = express.Router();
 const config = require('../config');
 
-// ✅ Import the remaining 4 scrapers
-const { comic3dEffect } = require('../scrapers/comic3d');
-const { dragonballEffect } = require('../scrapers/dragonball');
-const { silver3dEffect } = require('../scrapers/silver3d');
-const { colorfulNeonEffect } = require('../scrapers/colorfulneon');
+// ✅ Importing from the correct folder structure (scrapers/ephoto/...)
+const { comic3dEffect } = require('../scrapers/ephoto/comic3d');
+const { dragonballEffect } = require('../scrapers/ephoto/dragonball');
+const { silver3dEffect } = require('../scrapers/ephoto/silver3d');
+const { colorfulNeonEffect } = require('../scrapers/ephoto/colorfulNeon');
 
 // ============================================================
 // ROUTES
 // ============================================================
 
-// 1. Comic 3D
+// 1. 3D Comic
 router.get('/text-effect/comic-3d', async (req, res) => {
     try {
         const { text } = req.query;
@@ -64,7 +64,7 @@ router.get('/text-effect/colorful-neon', async (req, res) => {
     }
 });
 
-// List all effects (Updated to remove Deadpool)
+// List all effects
 router.get('/text-effects', (req, res) => {
     res.json({
         status: 200,
@@ -81,5 +81,5 @@ router.get('/text-effects', (req, res) => {
     });
 });
 
-// ✅ CRITICAL FIX
+// ✅ EXPORT ROUTER
 module.exports = router;
