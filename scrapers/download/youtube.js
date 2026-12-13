@@ -5,12 +5,19 @@ const youtubeDlExec = require('youtube-dl-exec');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFile } = require('child_process');
+const { promisify } = require('util');
+
+const execFileAsync = promisify(execFile);
 
 // ============================================================
 // CONFIGURATION
 // ============================================================
 
-const YTDLP_BINARY = '/opt/venv/bin/yt-dlp';
+const YTDLP_BINARY = process.env.YT_DLP_PATH ||
+    '/opt/venv/bin/yt-dlp';
+
+const DENO_BINARY = '/usr/local/bin/deno';
 
 const EXTRACTION_TIMEOUT = 120000;
 const MAX_BUFFER = 30 * 1024 * 1024;
@@ -21,7 +28,10 @@ const COOKIE_PATH = path.join(
     `youtube-cookies-${process.pid}.txt`
 );
 
-// Use the system-installed yt-dlp from the Docker image.
+// ============================================================
+// EXECUTABLE INITIALIZATION
+// ============================================================
+
 if (!fs.existsSync(YTDLP_BINARY)) {
     throw new Error(
         `[YouTube] yt-dlp executable not found: ${YTDLP_BINARY}`
@@ -30,13 +40,64 @@ if (!fs.existsSync(YTDLP_BINARY)) {
 
 if (typeof youtubeDlExec.create !== 'function') {
     throw new Error(
-        '[YouTube] youtube-dl-exec does not support the create() method'
+        '[YouTube] youtube-dl-exec create() is unavailable'
     );
 }
 
 const youtubedl = youtubeDlExec.create(YTDLP_BINARY);
 
-console.log('[YouTube] Using system yt-dlp:', YTDLP_BINARY);
+console.log('[YouTube] yt-dlp:', YTDLP_BINARY);
+
+// ============================================================
+// RUNTIME DIAGNOSTICS
+// ============================================================
+
+let runtimeCheckPromise = null;
+
+async function checkRuntime() {
+    if (!runtimeCheckPromise) {
+        runtimeCheckPromise = (async () => {
+            const results = {};
+
+            try {
+                const { stdout } = await execFileAsync(
+                    YTDLP_BINARY,
+                    ['--version'],
+                    { timeout: 10000 }
+                );
+
+                results.ytDlp = stdout.trim();
+            } catch (error) {
+                throw new Error(
+                    `yt-dlp runtime check failed: ${error.message}`
+                );
+            }
+
+            try {
+                const { stdout } = await execFileAsync(
+                    DENO_BINARY,
+                    ['--version'],
+                    { timeout: 10000 }
+                );
+
+                results.deno = stdout.trim().split('\n')[0];
+            } catch (error) {
+                throw new Error(
+                    `Deno runtime check failed: ${error.message}`
+                );
+            }
+
+            return results;
+        })();
+    }
+
+    try {
+        return await runtimeCheckPromise;
+    } catch (error) {
+        runtimeCheckPromise = null;
+        throw error;
+    }
+}
 
 // ============================================================
 // COOKIE INITIALIZATION
@@ -44,31 +105,119 @@ console.log('[YouTube] Using system yt-dlp:', YTDLP_BINARY);
 
 function initializeCookies() {
     try {
-        const cookieContent = process.env.YT_COOKIES;
+        let cookieContent = process.env.YT_COOKIES;
 
         if (!cookieContent || !cookieContent.trim()) {
-            console.log('[YouTube] Authentication cookies not configured');
-            return false;
+            console.warn(
+                '[YouTube] YT_COOKIES environment variable is missing'
+            );
+
+            return {
+                available: false,
+                reason: 'Cookies not configured'
+            };
         }
 
-        const normalizedCookies = cookieContent
+        cookieContent = cookieContent
+            .replace(/^\uFEFF/, '')
+            .replace(/\\r\\n/g, '\n')
             .replace(/\\n/g, '\n')
+            .replace(/\r\n/g, '\n')
+            .replace(/\r/g, '\n')
             .trim();
 
-        if (
-            !normalizedCookies.includes(
-                '# Netscape HTTP Cookie File'
-            )
-        ) {
+        const validHeader =
+            cookieContent.includes('# Netscape HTTP Cookie File') ||
+            cookieContent.includes('# HTTP Cookie File');
+
+        if (!validHeader) {
             console.error(
-                '[YouTube] Invalid Netscape cookie file format'
+                '[YouTube] Cookie file has an invalid format'
             );
-            return false;
+
+            return {
+                available: false,
+                reason: 'Invalid cookie format'
+            };
+        }
+
+        const lines = cookieContent.split('\n');
+
+        const cookieRows = lines.filter(line => {
+            const trimmed = line.trim();
+
+            return (
+                trimmed &&
+                !trimmed.startsWith('#') ||
+                trimmed.startsWith('#HttpOnly_')
+            );
+        });
+
+        const parsedCookies = [];
+
+        for (const line of cookieRows) {
+            const fields = line.split('\t');
+
+            if (fields.length < 7) {
+                continue;
+            }
+
+            const domain = fields[0]
+                .replace(/^#HttpOnly_/, '')
+                .toLowerCase();
+
+            const cookieName = fields[5];
+
+            parsedCookies.push({
+                domain,
+                name: cookieName
+            });
+        }
+
+        if (parsedCookies.length === 0) {
+            console.error(
+                '[YouTube] No valid cookie entries found'
+            );
+
+            return {
+                available: false,
+                reason: 'Empty cookie file'
+            };
+        }
+
+        const youtubeCookies = parsedCookies.filter(cookie =>
+            cookie.domain === 'youtube.com' ||
+            cookie.domain.endsWith('.youtube.com')
+        );
+
+        const authenticationNames = [
+            'SID',
+            'HSID',
+            'SSID',
+            'APISID',
+            'SAPISID',
+            '__Secure-1PSID',
+            '__Secure-3PSID',
+            'LOGIN_INFO'
+        ];
+
+        const hasAuthenticationCookie = youtubeCookies.some(
+            cookie => authenticationNames.includes(cookie.name)
+        );
+
+        if (youtubeCookies.length === 0) {
+            console.warn(
+                '[YouTube] No youtube.com domain cookies found'
+            );
+        } else if (!hasAuthenticationCookie) {
+            console.warn(
+                '[YouTube] YouTube authentication cookies were not detected'
+            );
         }
 
         fs.writeFileSync(
             COOKIE_PATH,
-            normalizedCookies + '\n',
+            cookieContent + '\n',
             {
                 encoding: 'utf8',
                 mode: 0o600
@@ -77,9 +226,19 @@ function initializeCookies() {
 
         fs.chmodSync(COOKIE_PATH, 0o600);
 
-        console.log('[YouTube] Authentication cookies loaded');
+        console.log(
+            `[YouTube] Cookie file loaded: ${parsedCookies.length} entries`
+        );
 
-        return true;
+        console.log(
+            `[YouTube] YouTube-domain cookies: ${youtubeCookies.length}`
+        );
+
+        return {
+            available: true,
+            youtubeCookies: youtubeCookies.length,
+            hasAuthenticationCookie
+        };
 
     } catch (error) {
         console.error(
@@ -87,14 +246,17 @@ function initializeCookies() {
             error.message
         );
 
-        return false;
+        return {
+            available: false,
+            reason: error.message
+        };
     }
 }
 
-const cookiesAvailable = initializeCookies();
+const cookieStatus = initializeCookies();
 
 // ============================================================
-// REQUEST QUEUE AND RATE-LIMIT COOLDOWN
+// REQUEST QUEUE AND RATE LIMITING
 // ============================================================
 
 let requestQueue = Promise.resolve();
@@ -117,8 +279,9 @@ function activateCooldown() {
     cooldownUntil = Date.now() + cooldown;
 
     console.error(
-        `[YouTube] Rate limit detected. ` +
-        `Cooldown: ${Math.ceil(cooldown / 1000)} seconds`
+        `[YouTube] Rate limit detected. Cooldown: ${
+            Math.ceil(cooldown / 1000)
+        } seconds`
     );
 }
 
@@ -127,8 +290,9 @@ function checkCooldown() {
 
     if (remaining > 0) {
         throw new Error(
-            `YouTube is temporarily rate-limited. ` +
-            `Try again in ${Math.ceil(remaining / 1000)} seconds.`
+            `YouTube is temporarily rate-limited. Try again in ${
+                Math.ceil(remaining / 1000)
+            } seconds.`
         );
     }
 }
@@ -141,10 +305,7 @@ function queueExtraction(task) {
     }
 
     const currentTask = requestQueue.then(async () => {
-        // Check again because another queued request may
-        // have triggered a cooldown while this request waited.
         checkCooldown();
-
         return task();
     });
 
@@ -154,7 +315,7 @@ function queueExtraction(task) {
 }
 
 // ============================================================
-// YOUTUBE URL VALIDATION
+// URL VALIDATION
 // ============================================================
 
 function extractVideoId(url) {
@@ -178,11 +339,9 @@ function extractVideoId(url) {
         }
 
         if (hostname === 'youtu.be') {
-            return (
-                parsed.pathname
-                    .split('/')
-                    .filter(Boolean)[0] || null
-            );
+            return parsed.pathname
+                .split('/')
+                .filter(Boolean)[0] || null;
         }
 
         return (
@@ -210,7 +369,7 @@ function getErrorDetails(error) {
     ]
         .filter(Boolean)
         .join('\n')
-        .slice(0, 5000);
+        .slice(0, 8000);
 }
 
 function getErrorMessage(error) {
@@ -227,26 +386,34 @@ function getErrorMessage(error) {
         details.includes('403') ||
         details.includes('forbidden')
     ) {
-        return 'YouTube rejected the request. Please try again later.';
+        return 'YouTube rejected the request. Authentication or server access may be restricted.';
     }
 
     if (
         details.includes('sign in') ||
         details.includes('login required') ||
-        details.includes('authentication')
+        details.includes('authentication') ||
+        details.includes('cookies are no longer valid') ||
+        details.includes('confirm you are not a bot')
     ) {
-        return 'YouTube requires valid authentication cookies.';
+        return 'YouTube rejected the authentication cookies. Check the cookie session and server access.';
     }
 
     if (
         details.includes('failed to extract any player response')
     ) {
-        return 'YouTube player extraction failed. Check the yt-dlp version and JavaScript runtime.';
+        return 'YouTube player extraction failed. Check yt-dlp, Deno and EJS runtime support.';
     }
 
     if (
-        details.includes('no such option')
+        details.includes('remote component') ||
+        details.includes('yt_dlp_ejs') ||
+        details.includes('javascript challenge')
     ) {
+        return 'YouTube JavaScript challenge solving failed. Check yt-dlp-ejs and Deno.';
+    }
+
+    if (details.includes('no such option')) {
         return 'Invalid yt-dlp option. Check the extraction configuration.';
     }
 
@@ -257,7 +424,7 @@ function getErrorMessage(error) {
         return 'YouTube request timed out. Please try again.';
     }
 
-    return 'YouTube extraction failed. Please try again later.';
+    return 'YouTube extraction failed. Check server diagnostics.';
 }
 
 // ============================================================
@@ -286,6 +453,24 @@ async function ytDl(url, format = 'mp4') {
             `[YouTube] Extraction started (${selectedFormat}) - ${videoId}`
         );
 
+        try {
+            const runtime = await checkRuntime();
+
+            console.log(
+                `[YouTube] Runtime: yt-dlp ${runtime.ytDlp}, ${runtime.deno}`
+            );
+
+        } catch (error) {
+            console.error(
+                '[YouTube] Runtime error:',
+                error.message
+            );
+
+            throw new Error(
+                'YouTube extraction runtime is unavailable. Check yt-dlp and Deno installation.'
+            );
+        }
+
         const options = {
             dumpSingleJson: true,
             noPlaylist: true,
@@ -294,7 +479,11 @@ async function ytDl(url, format = 'mp4') {
                 ? 'bestaudio/best'
                 : 'best[ext=mp4]/best',
 
-            jsRuntimes: 'deno',
+            // Explicit Deno runtime.
+            jsRuntimes: `deno:${DENO_BINARY}`,
+
+            // Enable EJS remote challenge components.
+            remoteComponents: 'ejs:github',
 
             socketTimeout: 30,
             retries: 1,
@@ -302,11 +491,13 @@ async function ytDl(url, format = 'mp4') {
             fragmentRetries: 1,
 
             noProgress: true,
-            noWarnings: true
+
+            // Keep warnings available for diagnostics.
+            noWarnings: false
         };
 
         if (
-            cookiesAvailable &&
+            cookieStatus.available &&
             fs.existsSync(COOKIE_PATH)
         ) {
             options.cookies = COOKIE_PATH;
@@ -346,12 +537,15 @@ async function ytDl(url, format = 'mp4') {
             const details = getErrorDetails(error);
             const lowerDetails = details.toLowerCase();
 
-            console.error('[YouTube] Extraction diagnostic:', {
-                videoId,
-                format: selectedFormat,
-                error: error.message,
-                details
-            });
+            console.error(
+                '[YouTube] Extraction failed:',
+                {
+                    videoId,
+                    format: selectedFormat,
+                    error: error.message,
+                    diagnostic: details
+                }
+            );
 
             if (
                 lowerDetails.includes('429') ||
@@ -366,7 +560,16 @@ async function ytDl(url, format = 'mp4') {
 
             friendlyError.videoId = videoId;
             friendlyError.format = selectedFormat;
-            friendlyError.details = details;
+
+            // Keep detailed diagnostics in server-side logs.
+            friendlyError.diagnosticCode =
+                lowerDetails.includes('429')
+                    ? 'RATE_LIMIT'
+                    : lowerDetails.includes('403')
+                        ? 'FORBIDDEN'
+                        : lowerDetails.includes('sign in')
+                            ? 'AUTHENTICATION'
+                            : 'EXTRACTION_FAILED';
 
             throw friendlyError;
         }
@@ -397,5 +600,6 @@ process.on('exit', cleanupCookies);
 // ============================================================
 
 module.exports = {
-    ytDl
+    ytDl,
+    checkRuntime
 };
