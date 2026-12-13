@@ -50,6 +50,10 @@ app.get('/ephoto', (req, res) => {
     res.sendFile(path.join(__dirname, 'public/ephoto'));
 });
 
+app.get('/ai', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public/ai'));
+});
+
 // ✅ ADD THIS EXACT BLOCK:
 app.get('/docs', (req, res) => {
     res.sendFile(path.join(__dirname, 'public/docs'));
