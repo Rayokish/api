@@ -59,10 +59,6 @@ app.get('/docs', (req, res) => {
     res.sendFile(path.join(__dirname, 'public/docs'));
 });
 
-app.get('/docs/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public/docs'));
-});
-
 // ============================================================
 // API ROUTES WITH SAFETY CHECKS
 // ============================================================
