@@ -1,115 +1,100 @@
-const axios = require('axios');
-const cheerio = require('cheerio');
+const express = require('express');
+const router = express.Router();
+const config = require('../config');
 
-// The base URL for Ephoto360
-const BASE_URL = 'https://en.ephoto360.com';
+// ✅ Import the individual scrapers
+const { deadpoolEffect } = require('../scrapers/deadpool');
+const { comic3dEffect } = require('../scrapers/comic3d');
+const { dragonballEffect } = require('../scrapers/dragonball');
+const { silver3dEffect } = require('../scrapers/silver3d');
+const { colorfulNeonEffect } = require('../scrapers/colorfulneon');
 
-// Helper function to handle the scraping for any effect
-async function generateEffect(effectPath, text) {
+// ============================================================
+// ROUTES
+// ============================================================
+
+// 1. Comic 3D (The one you are testing right now)
+router.get('/text-effect/comic-3d', async (req, res) => {
     try {
-        if (!text) throw new Error("Text is required");
-
-        // 1. Fetch the page to get the CSRF token and form details
-        const pageUrl = `${BASE_URL}${effectPath}`;
-        const pageResponse = await axios.get(pageUrl, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-            },
-            timeout: 15000
-        });
-
-        const $ = cheerio.load(pageResponse.data);
-
-        // Ephoto360 usually uses a form with an ID of 'form'
-        const form = $('#form');
-        if (!form.length) {
-            throw new Error('Could not find the effect form. The URL or effect might be invalid.');
-        }
-
-        // Extract the hidden inputs (like CSRF token)
-        let formData = new URLSearchParams();
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
         
-        // Add the text parameter
-        formData.append('text', text); 
-        // Some effects require a second text line
-        formData.append('text2', text); 
-
-        // Loop through all hidden inputs in the form and add them
-        form.find('input[type="hidden"]').each((i, el) => {
-            const name = $(el).attr('name');
-            const value = $(el).attr('value');
-            if (name) formData.append(name, value);
-        });
-
-        // 2. Submit the form to generate the image
-        const actionUrl = form.attr('action') 
-            ? new URL(form.attr('action'), BASE_URL).href 
-            : pageUrl;
-
-        const postResponse = await axios.post(actionUrl, formData.toString(), {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'Referer': pageUrl,
-                'Origin': BASE_URL
-            },
-            timeout: 20000
-        });
-
-        // 3. Parse the response to find the generated image URL
-        const result$ = cheerio.load(postResponse.data);
-        
-        // Ephoto usually puts the result in a specific div (like .btn-group or a textarea)
-        // Look for the image tag inside the result
-        let imageUrl = result$('img.img-responsive').attr('src') || 
-                       result$('.text-center img').attr('src') ||
-                       result$('textarea').val(); // Sometimes it's in a textarea
-
-        if (!imageUrl) {
-            // Fallback: search for any ephoto result URL
-            const urlMatch = postResponse.data.match(/https:\/\/en\.ephoto360\.com\/[^"']+\.jpg/);
-            if (urlMatch) imageUrl = urlMatch[0];
-        }
-
-        if (!imageUrl) {
-            throw new Error('Failed to extract the generated image URL.');
-        }
-
-        return imageUrl;
-
+        const imageUrl = await comic3dEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: '3D Comic Style', text, image_url: imageUrl } });
     } catch (error) {
-        throw new Error(`Ephoto360 Error: ${error.message}`);
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
     }
-}
+});
 
-// ============================================================
-// INDIVIDUAL EFFECT FUNCTIONS (Matching your routes/ephoto.js)
-// ============================================================
+// 2. Deadpool
+router.get('/text-effect/deadpool', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        
+        const imageUrl = await deadpoolEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Deadpool Logo', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
 
-async function deadpoolEffect(text) {
-    return generateEffect('/create-text-effects-in-the-style-of-the-deadpool-logo-818.html', text);
-}
+// 3. Dragon Ball
+router.get('/text-effect/dragon-ball', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        
+        const imageUrl = await dragonballEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Dragon Ball Style', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
 
-async function comic3dEffect(text) {
-    return generateEffect('/create-online-3d-comic-style-text-effects-817.html', text);
-}
+// 4. Silver 3D
+router.get('/text-effect/silver-3d', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        
+        const imageUrl = await silver3dEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Glossy Silver 3D', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
 
-async function dragonballEffect(text) {
-    return generateEffect('/create-dragon-ball-style-text-effects-online-809.html', text);
-}
+// 5. Colorful Neon
+router.get('/text-effect/colorful-neon', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "Text parameter is required" });
+        
+        const imageUrl = await colorfulNeonEffect(text);
+        res.json({ status: 200, success: true, creator: config.creator, result: { effect: 'Colorful Neon Light', text, image_url: imageUrl } });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
 
-async function silver3dEffect(text) {
-    return generateEffect('/create-glossy-silver-3d-text-effect-online-802.html', text);
-}
+// List all effects
+router.get('/text-effects', (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        creator: config.creator,
+        result: {
+            effects: [
+                { name: 'Deadpool Logo', endpoint: '/api/ephoto/text-effect/deadpool?text=' },
+                { name: '3D Comic Style', endpoint: '/api/ephoto/text-effect/comic-3d?text=' },
+                { name: 'Dragon Ball Style', endpoint: '/api/ephoto/text-effect/dragon-ball?text=' },
+                { name: 'Glossy Silver 3D', endpoint: '/api/ephoto/text-effect/silver-3d?text=' },
+                { name: 'Colorful Neon', endpoint: '/api/ephoto/text-effect/colorful-neon?text=' }
+            ]
+        }
+    });
+});
 
-async function colorfulNeonEffect(text) {
-    return generateEffect('/create-colorful-neon-light-text-effects-online-797.html', text);
-}
-
-module.exports = {
-    deadpoolEffect,
-    comic3dEffect,
-    dragonballEffect,
-    silver3dEffect,
-    colorfulNeonEffect
-};
+// ✅ THIS IS THE LINE THAT MAKES THE ROUTES WORK
+module.exports = router;
