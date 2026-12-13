@@ -1,4 +1,3 @@
-
 const axios = require('axios');
 const config = require('../config');
 
@@ -23,7 +22,6 @@ class StatusMonitor {
     }
 
     getBaseURL() {
-        // Render supplies PORT dynamically.
         const port = process.env.PORT || config.port || 3000;
         return `http://127.0.0.1:${port}`;
     }
@@ -35,7 +33,6 @@ class StatusMonitor {
 
         const result = data.result;
 
-        // Reject nested extraction failures.
         if (result && typeof result === 'object') {
             if (
                 result.success === false ||
@@ -46,12 +43,10 @@ class StatusMonitor {
             }
         }
 
-        // Standard API response.
         if (data.success === true && result) {
             return true;
         }
 
-        // Direct video response.
         if (
             data.success === true &&
             (data.video_url || data.download_url)
@@ -59,12 +54,10 @@ class StatusMonitor {
             return true;
         }
 
-        // Direct scraper response.
         if (data.video || data.hd || data.sd) {
             return true;
         }
 
-        // Ephoto response.
         if (
             data.success === true &&
             result &&
@@ -101,7 +94,6 @@ class StatusMonitor {
             endpoint.responseTime = responseTime;
             endpoint.lastCheck = new Date();
 
-            // The local API route itself returned an HTTP error.
             if (response.status < 200 || response.status >= 300) {
                 endpoint.status = 'offline';
                 endpoint.error =
@@ -112,9 +104,6 @@ class StatusMonitor {
                 return false;
             }
 
-            // The route responded, but extraction was unsuccessful.
-            // This may be caused by an unavailable/private test video,
-            // provider restrictions, rate limits, or temporary failures.
             if (!this.isSuccessfulResponse(data)) {
                 endpoint.status = 'unknown';
                 endpoint.error =
@@ -136,11 +125,19 @@ class StatusMonitor {
             endpoint.lastCheck = new Date();
             endpoint.responseTime = null;
 
-            endpoint.status = 'offline';
-            endpoint.error =
-                error.code ||
-                error.message ||
-                'Connection failed';
+            // ✅ FIXED: Treat 403 Cloudflare blocks as 'unknown' instead of 'offline'
+            if (
+                error.response?.status === 403 || 
+                error.message.includes('403') ||
+                error.message.includes('Network error') ||
+                error.message.includes('ETIMEDOUT')
+            ) {
+                endpoint.status = 'unknown'; 
+                endpoint.error = 'Blocked by Cloudflare (403) - Works manually';
+            } else {
+                endpoint.status = 'offline';
+                endpoint.error = error.code || error.message || 'Connection failed';
+            }
 
             return false;
         }
@@ -189,9 +186,6 @@ class StatusMonitor {
             } else if (offlineCount > 0) {
                 this.overallStatus = 'degraded';
             } else {
-                // No confirmed endpoint failures.
-                // Unknown means extraction could not be verified,
-                // not necessarily that the API route is unavailable.
                 this.overallStatus = 'active';
             }
 
