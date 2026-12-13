@@ -35,7 +35,7 @@ function initializeCookies() {
     const rawCookies = process.env.YT_COOKIES;
 
     if (!rawCookies || !rawCookies.trim()) {
-        console.warn('[YouTube] Authentication cookies unavailable');
+        console.warn('[YouTube] YT_COOKIES not configured');
         return false;
     }
 
@@ -46,7 +46,7 @@ function initializeCookies() {
             .trim();
 
         if (!cookies.includes('# Netscape HTTP Cookie File')) {
-            throw new Error('Invalid Netscape cookie file format');
+            throw new Error('Invalid Netscape cookie format');
         }
 
         fs.writeFileSync(
@@ -54,18 +54,9 @@ function initializeCookies() {
             cookies + '\n',
             {
                 encoding: 'utf8',
-                mode: 0o600,
-                flag: 'w'
+                mode: 0o600
             }
         );
-
-        if (!fs.existsSync(COOKIE_PATH)) {
-            throw new Error('Cookie file was not created');
-        }
-
-        if (fs.statSync(COOKIE_PATH).size === 0) {
-            throw new Error('Cookie file is empty');
-        }
 
         cookiesAvailable = true;
 
@@ -74,8 +65,6 @@ function initializeCookies() {
         return true;
 
     } catch (error) {
-        cookiesAvailable = false;
-
         console.error(
             '[YouTube] Cookie initialization failed:',
             error.message
@@ -88,20 +77,19 @@ function initializeCookies() {
 initializeCookies();
 
 // ============================================================
-// REQUEST QUEUE AND RATE LIMITING
+// REQUEST QUEUE
 // ============================================================
 
 let requestQueue = Promise.resolve();
-
 let cooldownUntil = 0;
 let consecutive429s = 0;
 
-function getCooldownRemaining() {
-    return Math.max(0, cooldownUntil - Date.now());
-}
-
 function sleep(ms) {
     return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function getCooldownRemaining() {
+    return Math.max(0, cooldownUntil - Date.now());
 }
 
 // ============================================================
@@ -135,7 +123,7 @@ function extractVideoId(input) {
 
     let videoId = null;
 
-    if (hostname.includes('youtu.be')) {
+    if (hostname === 'youtu.be' || hostname === 'www.youtu.be') {
         videoId = parts[0];
     } else if (url.pathname === '/watch') {
         videoId = url.searchParams.get('v');
@@ -171,7 +159,7 @@ function getFormatSelector(format) {
 }
 
 // ============================================================
-// ERROR HANDLING
+// ERROR DIAGNOSTICS
 // ============================================================
 
 function getErrorDetails(error) {
@@ -191,8 +179,22 @@ function is429(error) {
 function getErrorMessage(error) {
     const message = getErrorDetails(error).toLowerCase();
 
+    if (
+        message.includes('temporarily rate-limited') ||
+        message.includes('cooldown')
+    ) {
+        return 'YouTube rate limit cooldown active. Please retry later';
+    }
+
     if (is429(error)) {
-        return 'YouTube is rate-limiting this server. Please try again later';
+        return 'YouTube HTTP 429: Server IP is rate-limited';
+    }
+
+    if (
+        message.includes('403') ||
+        message.includes('forbidden')
+    ) {
+        return 'YouTube HTTP 403: Request rejected';
     }
 
     if (
@@ -201,28 +203,28 @@ function getErrorMessage(error) {
         message.includes('authentication') ||
         message.includes('login required')
     ) {
-        return 'YouTube requires valid authentication cookies';
-    }
-
-    if (
-        message.includes('video unavailable') ||
-        message.includes('private video')
-    ) {
-        return 'This YouTube video is unavailable or private';
-    }
-
-    if (
-        message.includes('requested format is not available') ||
-        message.includes('format is not available')
-    ) {
-        return 'The requested YouTube format is unavailable';
+        return 'YouTube authentication required. Check your cookies';
     }
 
     if (
         message.includes('failed to extract any player response') ||
         message.includes('all player responses are invalid')
     ) {
-        return 'YouTube player extraction failed. Check yt-dlp and EJS versions';
+        return 'YouTube player response extraction failed. Check yt-dlp and EJS';
+    }
+
+    if (
+        message.includes('requested format is not available') ||
+        message.includes('format is not available')
+    ) {
+        return 'Requested YouTube format is unavailable';
+    }
+
+    if (
+        message.includes('video unavailable') ||
+        message.includes('private video')
+    ) {
+        return 'YouTube video unavailable or private';
     }
 
     if (
@@ -233,17 +235,17 @@ function getErrorMessage(error) {
     }
 
     if (
-        message.includes('403') ||
-        message.includes('forbidden')
+        message.includes('enoent') ||
+        message.includes('not found')
     ) {
-        return 'YouTube rejected the request. Check authentication and server rate limits';
+        return 'Required extraction executable or runtime is missing';
     }
 
     return 'YouTube extraction failed. Please try again later';
 }
 
 // ============================================================
-// YOUTUBE EXTRACTION
+// EXTRACTION
 // ============================================================
 
 async function performExtraction(videoId, format) {
@@ -264,21 +266,19 @@ async function performExtraction(videoId, format) {
             // JavaScript challenge runtime
             jsRuntimes: 'deno',
 
-            // Network configuration
             socketTimeout: 30,
 
-            // Conservative retries
+            // Conservative retry settings
             retries: 1,
             extractorRetries: 1,
             fragmentRetries: 1,
 
             noProgress: true,
             noWarnings: true,
-
             noCheckCertificates: false
         };
 
-        // Only pass cookies when the file was successfully created.
+        // Use authentication only when available.
         if (
             cookiesAvailable &&
             fs.existsSync(COOKIE_PATH)
@@ -320,10 +320,19 @@ async function performExtraction(videoId, format) {
         };
 
     } catch (error) {
+        const rawDetails = getErrorDetails(error);
+
+        // Log actual diagnostics without exposing cookies.
+        console.error('[YouTube] Extraction diagnostic:', {
+            videoId,
+            format,
+            error: getErrorMessage(error),
+            details: rawDetails.slice(0, 5000)
+        });
+
         if (is429(error)) {
             consecutive429s++;
 
-            // 2, 4, 8, 16 and up to 30 minutes.
             const cooldownSeconds = Math.min(
                 120 * Math.pow(2, consecutive429s - 1),
                 1800
@@ -333,20 +342,16 @@ async function performExtraction(videoId, format) {
                 Date.now() + cooldownSeconds * 1000;
 
             console.warn(
-                `[YouTube] Rate limit detected. Cooling down for ${cooldownSeconds}s`
+                `[YouTube] Rate limit detected. Cooldown: ${cooldownSeconds}s`
             );
         }
-
-        console.error(
-            `[YouTube] Extraction failed (${format}) - ${videoId}: ${getErrorMessage(error)}`
-        );
 
         throw new Error(getErrorMessage(error));
     }
 }
 
 // ============================================================
-// SERIALIZED REQUEST PROCESSING
+// SERIALIZED QUEUE
 // ============================================================
 
 function queueExtraction(videoId, format) {
@@ -355,7 +360,7 @@ function queueExtraction(videoId, format) {
 
         if (remaining > 0) {
             throw new Error(
-                `YouTube temporarily rate-limited. Retry in ${Math.ceil(remaining / 1000)} seconds`
+                `YouTube rate limited. Retry in ${Math.ceil(remaining / 1000)} seconds`
             );
         }
 
@@ -368,18 +373,21 @@ function queueExtraction(videoId, format) {
 }
 
 // ============================================================
-// PUBLIC FUNCTION
+// PUBLIC API
 // ============================================================
 
 async function ytDl(url, format = 'mp4') {
     const videoId = extractVideoId(url);
-
     const selectedFormat = String(format).toLowerCase();
 
     getFormatSelector(selectedFormat);
 
     return queueExtraction(videoId, selectedFormat);
 }
+
+// ============================================================
+// EXPORTS
+// ============================================================
 
 module.exports = {
     ytDl
