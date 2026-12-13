@@ -4,6 +4,13 @@ const youtubedl = require('youtube-dl-exec');
 const EXTRACTION_TIMEOUT = 90000;
 const MAX_BUFFER = 20 * 1024 * 1024;
 
+// Serialize YouTube requests within this Node.js process.
+let requestQueue = Promise.resolve();
+
+// Temporary cooldown after HTTP 429.
+let cooldownUntil = 0;
+let consecutive429s = 0;
+
 const YOUTUBE_HOSTS = new Set([
     'youtube.com',
     'www.youtube.com',
@@ -12,6 +19,10 @@ const YOUTUBE_HOSTS = new Set([
     'youtu.be',
     'www.youtu.be'
 ]);
+
+function sleep(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
 
 function extractVideoId(input) {
     if (!input || typeof input !== 'string') {
@@ -80,6 +91,13 @@ function getErrorMessage(error) {
     const message = details.toLowerCase();
 
     if (
+        message.includes('http error 429') ||
+        message.includes('429: too many requests')
+    ) {
+        return 'YouTube is temporarily rate-limiting requests. Please wait before trying again';
+    }
+
+    if (
         message.includes('sign in to confirm') ||
         message.includes('not a bot') ||
         message.includes('authentication')
@@ -105,7 +123,7 @@ function getErrorMessage(error) {
         message.includes('failed to extract any player response') ||
         message.includes('all player responses are invalid')
     ) {
-        return 'YouTube extraction failed. The upstream player response could not be retrieved';
+        return 'YouTube could not provide a valid player response. Please try again later';
     }
 
     if (
@@ -119,19 +137,27 @@ function getErrorMessage(error) {
         message.includes('http error 403') ||
         message.includes('403: forbidden')
     ) {
-        return 'YouTube rejected the extraction request';
+        return 'YouTube rejected the extraction request. Please try again later';
     }
 
     return 'YouTube extraction failed. Please try again later';
 }
 
-async function ytDl(url, format = 'mp4') {
-    const videoId = extractVideoId(url);
-    const selectedFormat = String(format).toLowerCase();
+function is429(error) {
+    const details = [
+        error?.stderr,
+        error?.message
+    ].filter(Boolean).join('\n').toLowerCase();
+
+    return details.includes('429') ||
+        details.includes('too many requests');
+}
+
+async function performExtraction(videoId, format) {
     const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
     console.log(
-        `[YouTube] Extraction started (${selectedFormat}) - ${videoId}`
+        `[YouTube] Extraction started (${format}) - ${videoId}`
     );
 
     try {
@@ -140,17 +166,18 @@ async function ytDl(url, format = 'mp4') {
             {
                 dumpSingleJson: true,
                 noPlaylist: true,
-                verbose: true,
-                format: getFormatSelector(selectedFormat),
+                format: getFormatSelector(format),
 
                 // JavaScript challenge runtime
                 jsRuntimes: 'deno',
 
-                // Let yt-dlp use its default YouTube clients
                 socketTimeout: 30,
-                retries: 2,
-                extractorRetries: 2,
-                fragmentRetries: 2,
+
+                // Avoid repeated aggressive requests.
+                retries: 1,
+                extractorRetries: 1,
+                fragmentRetries: 1,
+
                 noProgress: true
             },
             {
@@ -163,19 +190,37 @@ async function ytDl(url, format = 'mp4') {
             throw new Error('yt-dlp returned no media URL');
         }
 
+        consecutive429s = 0;
+
         console.log(
-            `[YouTube] Extraction successful (${selectedFormat}) - ${videoId}`
+            `[YouTube] Extraction successful (${format}) - ${videoId}`
         );
 
         return {
-            format: selectedFormat,
+            format,
             title: info.title || 'YouTube Media',
             download_url: info.url
         };
 
     } catch (error) {
+        if (is429(error)) {
+            consecutive429s++;
+
+            // 60s, 120s, 240s, up to 5 minutes.
+            const cooldownSeconds = Math.min(
+                60 * Math.pow(2, consecutive429s - 1),
+                300
+            );
+
+            cooldownUntil = Date.now() + cooldownSeconds * 1000;
+
+            console.warn(
+                `[YouTube] Rate limit detected. Cooling down for ${cooldownSeconds}s`
+            );
+        }
+
         console.error(
-            `[YouTube] Extraction failed (${selectedFormat})`
+            `[YouTube] Extraction failed (${format}) - ${videoId}`
         );
 
         console.error(
@@ -183,13 +228,39 @@ async function ytDl(url, format = 'mp4') {
             error?.stderr || error?.message || error
         );
 
-        console.error(
-            '[YouTube] Exit code:',
-            error?.code ?? 'unknown'
-        );
-
         throw new Error(getErrorMessage(error));
     }
+}
+
+function queueExtraction(videoId, format) {
+    const task = requestQueue.then(async () => {
+        const remainingCooldown = cooldownUntil - Date.now();
+
+        if (remainingCooldown > 0) {
+            console.log(
+                `[YouTube] Waiting ${Math.ceil(remainingCooldown / 1000)}s before next request`
+            );
+
+            await sleep(remainingCooldown);
+        }
+
+        return performExtraction(videoId, format);
+    });
+
+    // Keep the queue usable even when an extraction fails.
+    requestQueue = task.catch(() => {});
+
+    return task;
+}
+
+async function ytDl(url, format = 'mp4') {
+    const videoId = extractVideoId(url);
+    const selectedFormat = String(format).toLowerCase();
+
+    // Validate format before adding work to the queue.
+    getFormatSelector(selectedFormat);
+
+    return queueExtraction(videoId, selectedFormat);
 }
 
 module.exports = {
