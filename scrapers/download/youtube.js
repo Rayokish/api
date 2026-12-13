@@ -51,9 +51,7 @@ function extractVideoId(input) {
             /^\/(?:shorts|live|embed|v)\/([a-zA-Z0-9_-]{11})(?:\/|$)/
         );
 
-        if (match) {
-            videoId = match[1];
-        }
+        if (match) videoId = match[1];
     }
 
     if (!videoId || !YOUTUBE_REGEX.test(videoId)) {
@@ -73,15 +71,15 @@ function getErrorMessage(error) {
     const details = error.stderr || error.message || '';
 
     if (/Sign in to confirm|not a bot|bot/i.test(details)) {
-        return 'YouTube blocked this request or requires authentication. Try again later.';
+        return 'YouTube blocked this request or requires authentication.';
     }
 
     if (/Failed to extract any player response/i.test(details)) {
-        return 'YouTube player extraction failed. Check yt-dlp version, JavaScript challenge support and server IP restrictions.';
+        return 'YouTube player extraction failed. Check JavaScript challenge support and server IP restrictions.';
     }
 
     if (/Requested format is not available/i.test(details)) {
-        return 'The requested media format is unavailable for this video.';
+        return 'Requested media format is unavailable for this video.';
     }
 
     if (/timed out|ETIMEDOUT|ESOCKETTIMEDOUT/i.test(details)) {
@@ -101,9 +99,13 @@ async function ytDl(url, format) {
         }
 
         const videoId = extractVideoId(url);
-        const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-        console.log(`[YouTube] Extraction started (${format}) - ${videoId}`);
+        const videoUrl =
+            `https://www.youtube.com/watch?v=${videoId}`;
+
+        console.log(
+            `[YouTube] Extraction started (${format}) - ${videoId}`
+        );
 
         const info = await youtubedl(
             videoUrl,
@@ -115,11 +117,8 @@ async function ytDl(url, format) {
 
                 format: getFormatSelector(format),
 
-                // Node.js JavaScript runtime
-                jsRuntimes: 'node',
-
-                // yt-dlp EJS challenge components
-                remoteComponents: 'ejs:github',
+                // Use installed Deno runtime
+                jsRuntimes: 'deno',
 
                 socketTimeout: 30,
                 retries: 3,
@@ -143,11 +142,18 @@ async function ytDl(url, format) {
             downloadUrl = info.requested_downloads[0]?.url;
         }
 
-        if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
-            throw new Error('Failed to extract direct YouTube media URL');
+        if (
+            !downloadUrl ||
+            !/^https?:\/\//i.test(downloadUrl)
+        ) {
+            throw new Error(
+                'Failed to extract direct YouTube media URL'
+            );
         }
 
-        console.log(`[YouTube] Extraction successful (${format})`);
+        console.log(
+            `[YouTube] Extraction successful (${format})`
+        );
 
         return {
             format,
@@ -158,7 +164,10 @@ async function ytDl(url, format) {
     } catch (error) {
         const message = getErrorMessage(error);
 
-        console.error(`[YouTube] Extraction failed (${format}):`, message);
+        console.error(
+            `[YouTube] Extraction failed (${format}):`,
+            error.stderr || error.message
+        );
 
         throw new Error(message);
     }
