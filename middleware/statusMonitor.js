@@ -1,6 +1,6 @@
+
 'use strict';
 
-const axios = require('axios');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const config = require('../config');
@@ -17,6 +17,8 @@ class StatusMonitor {
 
     // ========================================================
     // REGISTER API ENDPOINT
+    // These are informational registrations only.
+    // They are NEVER called by automatic health checks.
     // ========================================================
 
     registerEndpoint(name, path, testUrl, paramName = 'url') {
@@ -25,7 +27,7 @@ class StatusMonitor {
             path,
             testUrl,
             paramName,
-            status: 'unknown',
+            status: 'not_tested',
             lastCheck: null,
             responseTime: null,
             error: null
@@ -53,18 +55,16 @@ class StatusMonitor {
 
     getBaseURL() {
         const port = process.env.PORT || config.port || 3000;
-
         return `http://127.0.0.1:${port}`;
     }
 
     // ========================================================
     // YOUTUBE RUNTIME CHECK
-    // No video extraction or external YouTube requests.
+    // No extraction, downloading or external requests.
     // ========================================================
 
     async checkYouTubeRuntime() {
         const binary = '/opt/venv/bin/yt-dlp';
-
         const start = Date.now();
 
         try {
@@ -112,6 +112,8 @@ class StatusMonitor {
 
     // ========================================================
     // RESPONSE VALIDATION
+    // Retained for compatibility with existing code.
+    // Automatic monitoring does not call API endpoints.
     // ========================================================
 
     isSuccessfulResponse(data) {
@@ -201,110 +203,25 @@ class StatusMonitor {
 
     // ========================================================
     // API ENDPOINT CHECK
+    // MANUAL ONLY - NEVER CALLED BY AUTOMATIC MONITORING.
     // ========================================================
 
     async checkEndpoint(name, endpoint) {
-        // Local runtime checks never make HTTP requests.
-        if (endpoint.type === 'local') {
-            return this.checkLocalEndpoint(name, endpoint);
-        }
-
-        const baseURL = this.getBaseURL();
-
-        try {
-            const start = Date.now();
-
-            const queryParam = endpoint.paramName || 'url';
-
-            const response = await axios.get(
-                `${baseURL}${endpoint.path}`,
-                {
-                    params: {
-                        [queryParam]: endpoint.testUrl
-                    },
-
-                    timeout: 20000,
-
-                    validateStatus: () => true
-                }
+        // Block automatic API extraction.
+        if (endpoint.type === 'api') {
+            console.warn(
+                `[Health] API extraction check blocked: ${name}`
             );
 
-            const responseTime = Date.now() - start;
-            const data = response.data;
-
-            endpoint.responseTime = responseTime;
-            endpoint.lastCheck = new Date();
-
-            if (
-                response.status < 200 ||
-                response.status >= 300
-            ) {
-                endpoint.status = 'offline';
-
-                endpoint.error =
-                    data?.result?.error ||
-                    data?.error ||
-                    `HTTP ${response.status}`;
-
-                return false;
-            }
-
-            if (!this.isSuccessfulResponse(data)) {
-                endpoint.status = 'unknown';
-
-                endpoint.error =
-                    data?.result?.error ||
-                    data?.result?.message ||
-                    data?.error ||
-                    data?.message ||
-                    'Extraction could not be verified';
-
-                return null;
-            }
-
-            endpoint.status = 'online';
-            endpoint.error = null;
-
-            return true;
-
-        } catch (error) {
-            endpoint.lastCheck = new Date();
-            endpoint.responseTime = null;
-
-            const status = error.response?.status;
-            const message = error.message || '';
-
-            // External provider blocks are UNKNOWN,
-            // not proof that our API endpoint is offline.
-            if (
-                status === 403 ||
-                status === 429 ||
-                message.includes('403') ||
-                message.includes('429') ||
-                message.includes('Network Error') ||
-                message.includes('ETIMEDOUT')
-            ) {
-                endpoint.status = 'unknown';
-
-                endpoint.error =
-                    `External provider unavailable (${status || 'network error'})`;
-
-                return null;
-            }
-
-            endpoint.status = 'offline';
-
-            endpoint.error =
-                error.code ||
-                message ||
-                'Connection failed';
-
-            return false;
+            return null;
         }
+
+        return this.checkLocalEndpoint(name, endpoint);
     }
 
     // ========================================================
     // CHECK ALL ENDPOINTS
+    // Only local runtime checks are executed.
     // ========================================================
 
     async checkAllEndpoints() {
@@ -318,14 +235,23 @@ class StatusMonitor {
 
         this.isChecking = true;
 
-        console.log('[Health] Running endpoint checks...');
+        console.log(
+            '[Health] Running LOCAL runtime checks only...'
+        );
 
         try {
             const checks = [];
 
             for (const [name, endpoint] of this.endpoints) {
+
+                // Critical protection:
+                // Never invoke scraper/API endpoints here.
+                if (endpoint.type !== 'local') {
+                    continue;
+                }
+
                 checks.push(
-                    this.checkEndpoint(name, endpoint)
+                    this.checkLocalEndpoint(name, endpoint)
                 );
             }
 
@@ -339,35 +265,35 @@ class StatusMonitor {
                 result => result === false
             ).length;
 
-            const unknownCount = results.filter(
-                result => result === null
-            ).length;
+            const totalEndpoints = checks.length;
 
-            const totalEndpoints = this.endpoints.size;
+            const unknownCount =
+                totalEndpoints - onlineCount - offlineCount;
 
             if (totalEndpoints === 0) {
-                this.overallStatus = 'down';
-            } else if (
-                offlineCount === totalEndpoints ||
-                onlineCount === 0
-            ) {
-                this.overallStatus = 'degraded';
+                this.overallStatus = 'unknown';
             } else if (offlineCount > 0) {
                 this.overallStatus = 'degraded';
-            } else {
+            } else if (onlineCount === totalEndpoints) {
                 this.overallStatus = 'active';
+            } else {
+                this.overallStatus = 'unknown';
             }
 
             this.lastCheck = new Date();
 
             console.log(
-                `[Health] Complete: ${onlineCount}/${totalEndpoints} verified`
+                `[Health] Complete: ${onlineCount}/${totalEndpoints} local checks verified`
             );
 
             console.log(
                 `[Health] Online: ${onlineCount} | ` +
                 `Offline: ${offlineCount} | ` +
                 `Unknown: ${unknownCount}`
+            );
+
+            console.log(
+                `[Health] API extraction requests: 0`
             );
 
             console.log(
@@ -432,22 +358,18 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// YOUTUBE RUNTIME ENDPOINTS
-// These do not download videos.
+// YOUTUBE RUNTIME
+// One check instead of duplicate MP3/MP4 checks.
 // ============================================================
 
 statusMonitor.registerLocalCheck(
-    'YouTube MP3',
-    () => statusMonitor.checkYouTubeRuntime()
-);
-
-statusMonitor.registerLocalCheck(
-    'YouTube MP4',
+    'YouTube Runtime',
     () => statusMonitor.checkYouTubeRuntime()
 );
 
 // ============================================================
 // DOWNLOADER ENDPOINTS
+// Registered for dashboard visibility only.
 // ============================================================
 
 statusMonitor.registerEndpoint(
@@ -509,6 +431,7 @@ statusMonitor.registerEndpoint(
 
 // ============================================================
 // AI ENDPOINTS
+// Registered only. No automatic API requests.
 // ============================================================
 
 statusMonitor.registerEndpoint(
@@ -548,9 +471,10 @@ statusMonitor.registerEndpoint(
 
 // ============================================================
 // HEALTH CHECK SCHEDULE
+// Local runtime checks only.
 // ============================================================
 
-// Initial check after the server starts.
+// Initial check after server startup.
 const initialCheck = setTimeout(() => {
     statusMonitor.checkAllEndpoints();
 }, 5000);
