@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>KISH API | DOCUMENTATION</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link href="https://telegra.ph/file/a2404cf4912a775f17164.jpg" rel="icon">
+    
+    <!-- Prism for Syntax Highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/themes/prism-tomorrow.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/prism.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-bash.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-javascript.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-python.min.js"></script>
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        :root {
+            --primary: #00ff88;
+            --secondary: #00cc66;
+            --dark: #0a0a1a;
+            --light: #ffffff;
+            --sidebar-width: 280px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { overflow-x: hidden; scroll-behavior: smooth; }
+        body { font-family: 'Segoe UI', system-ui, sans-serif; background-color: var(--dark); color: var(--light); display: flex; min-height: 100vh; }
+
+        /* Sidebar */
+        .sidebar { width: var(--sidebar-width); background: rgba(10, 10, 30, 0.95); border-right: 1px solid rgba(0, 255, 136, 0.2); position: fixed; height: 100vh; overflow-y: auto; z-index: 1000; transform: translateX(-100%); transition: 0.3s; }
+        .sidebar.active { transform: translateX(0); }
+        .sidebar-close { position: absolute; top: 15px; right: 15px; font-size: 1.5rem; cursor: pointer; color: var(--light); }
+        .profile { padding: 30px 20px; display: flex; align-items: center; border-bottom: 1px solid rgba(0, 255, 136, 0.2); }
+        .profile-img { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--primary); margin-right: 15px; }
+        .profile-info h5 { margin: 0; font-size: 1rem; }
+        .profile-info p { margin: 0; font-size: 0.8rem; color: rgba(255,255,255,0.6); }
+        .nav-menu { padding: 20px 0; }
+        .nav-item { display: flex; align-items: center; padding: 12px 20px; color: rgba(255,255,255,0.8); text-decoration: none; transition: 0.3s; }
+        .nav-item:hover, .nav-item.active { color: var(--primary); background: rgba(0,255,136,0.1); }
+        .nav-item i { width: 24px; margin-right: 10px; text-align: center; }
+
+        /* Main Content */
+        .main-content { margin-left: 0; flex: 1; padding-top: 70px; transition: 0.3s; width: 100%; }
+        .top-nav { position: fixed; top: 0; left: 0; right: 0; display: flex; align-items: center; gap: 15px; padding: 15px 20px; background: rgba(10,10,30,0.95); border-bottom: 1px solid rgba(0,255,136,0.2); z-index: 900; }
+        .menu-toggle { font-size: 1.5rem; color: var(--primary); cursor: pointer; }
+        .nav-logo { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--primary); }
+        .page-title { font-size: 1.2rem; margin: 0; }
+
+        /* Docs Layout */
+        .docs-container { max-width: 900px; margin: 0 auto; padding: 40px 20px; }
+        
+        .doc-hero { background: rgba(0,255,136,0.05); border: 1px solid rgba(0,255,136,0.2); padding: 30px; border-radius: 15px; margin-bottom: 30px; }
+        .doc-hero h1 { color: var(--primary); font-size: 2rem; margin-bottom: 10px; }
+        .doc-hero p { color: rgba(255,255,255,0.7); line-height: 1.6; margin-bottom: 20px; }
+        
+        /* ✅ Updated API Info Box with Copy Button */
+        .api-info-box {
+            background: rgba(0,0,0,0.3);
+            padding: 15px 20px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+            border: 1px solid rgba(0,255,136,0.2);
+            flex-wrap: wrap;
+        }
+        .api-info-box .label {
+            font-size: 0.8rem;
+            color: rgba(255,255,255,0.5);
+            display: block;
+            width: 100%;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .api-info-box .url-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            width: 100%;
+        }
+        .api-info-box .url {
+            color: var(--primary);
+            font-family: monospace;
+            font-size: 1rem;
+            background: rgba(0,0,0,0.4);
+            padding: 8px 12px;
+            border-radius: 6px;
+            flex: 1;
+        }
+        .api-info-box .copy-base-btn {
+            background: rgba(0,255,136,0.1);
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+            transition: 0.3s;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .api-info-box .copy-base-btn:hover {
+            background: rgba(0,255,136,0.2);
+        }
+
+        /* Tags */
+        .tags { display: flex; gap: 10px; margin-top: 15px; flex-wrap: wrap; }
+        .tag { padding: 4px 12px; border-radius: 6px; font-size: 0.8rem; font-family: monospace; font-weight: bold; }
+        .tag.get { background: rgba(0,200,83,0.15); color: #00c853; border: 1px solid rgba(0,200,83,0.3); }
+        .tag.post { background: rgba(255,170,0,0.15); color: #ffaa00; border: 1px solid rgba(255,170,0,0.3); }
+        .tag.json { background: rgba(0,255,136,0.15); color: var(--primary); border: 1px solid rgba(0,255,136,0.3); }
+        .tag.auth { background: rgba(0,102,255,0.15); color: #4da6ff; border: 1px solid rgba(0,102,255,0.3); }
+
+        /* Section Headers */
+        .section-title { font-size: 1.5rem; color: var(--light); margin: 40px 0 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(0,255,136,0.2); }
+
+        /* Endpoint Cards */
+        .endpoint-card { background: rgba(20,20,40,0.6); border: 1px solid rgba(0,255,136,0.15); border-radius: 12px; margin-bottom: 25px; overflow: hidden; }
+        .ep-header { padding: 20px; border-bottom: 1px solid rgba(0,255,136,0.1); display: flex; align-items: center; gap: 10px; }
+        .ep-header h3 { margin: 0; font-size: 1.1rem; }
+        .ep-body { padding: 20px; }
+        
+        .ep-url { background: rgba(0,0,0,0.4); padding: 12px; border-radius: 8px; font-family: monospace; color: var(--primary); font-size: 0.9rem; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .ep-url button { background: none; border: none; color: var(--light); cursor: pointer; font-size: 1rem; opacity: 0.7; }
+        .ep-url button:hover { opacity: 1; }
+
+        .ep-desc { color: rgba(255,255,255,0.7); font-size: 0.95rem; margin-bottom: 20px; }
+
+        /* Parameters */
+        .param-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; font-size: 0.9rem; }
+        .param-table th { text-align: left; padding: 10px; color: var(--primary); border-bottom: 1px solid rgba(0,255,136,0.2); }
+        .param-table td { padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.05); color: rgba(255,255,255,0.7); }
+        .param-table code { background: rgba(0,255,136,0.1); color: var(--primary); padding: 2px 6px; border-radius: 4px; }
+        .req { color: #ff4444; font-weight: bold; }
+
+        /* Code Tabs */
+        .lang-tabs { display: flex; gap: 5px; margin-bottom: -1px; position: relative; z-index: 2; }
+        .lang-tab { padding: 8px 16px; background: rgba(0,0,0,0.3); border: 1px solid rgba(0,255,136,0.2); border-bottom: none; border-radius: 8px 8px 0 0; color: rgba(255,255,255,0.6); cursor: pointer; font-size: 0.85rem; }
+        .lang-tab.active { background: #1e1e2f; color: var(--primary); border-color: var(--primary); border-bottom: 1px solid #1e1e2f; }
+
+        .lang-panel { display: none; border-radius: 0 8px 8px 8px; border: 1px solid var(--primary); overflow: hidden; position: relative; }
+        .lang-panel.active { display: block; }
+        .lang-panel pre { margin: 0 !important; background: #1e1e2f !important; padding: 20px !important; border-radius: 0; font-size: 0.85rem !important; }
+        .copy-code { position: absolute; top: 10px; right: 10px; background: rgba(0,0,0,0.5); border: 1px solid var(--primary); color: var(--primary); padding: 4px 10px; border-radius: 4px; cursor: pointer; }
+
+        /* Footer */
+        .footer { text-align: center; padding: 30px; color: rgba(255,255,255,0.5); border-top: 1px solid rgba(0,255,136,0.1); margin-top: 40px; }
+
+        @media (min-width: 992px) {
+            .sidebar { transform: translateX(0); }
+            .main-content { margin-left: var(--sidebar-width); }
+            .menu-toggle { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="sidebar-close">&times;</div>
+        <div class="profile">
+            <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish" class="profile-img">
+            <div class="profile-info">
+                <h5>Kish API</h5>
+                <p>Made with love 🌍</p>
+            </div>
+        </div>
+        <div class="nav-menu">
+            <a href="/" class="nav-item"><i class="fas fa-tachometer-alt"></i><span>Home</span></a>
+            <a href="/ai" class="nav-item"><i class="fas fa-robot"></i><span>AI</span></a>
+            <a href="/ephoto" class="nav-item"><i class="fas fa-image"></i><span>Ephoto360</span></a>
+            <a href="/downloader" class="nav-item"><i class="fas fa-download"></i><span>Downloader</span></a>
+            <a href="/docs" class="nav-item active"><i class="fas fa-book"></i><span>Documentation</span></a>
+            <a href="/changelog" class="nav-item"><i class="fas fa-history"></i><span>Api Changelog</span></a>
+            <a href="/contact" class="nav-item"><i class="fas fa-id-card"></i><span>Pricing/Contact</span></a>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="top-nav">
+            <div class="menu-toggle"><i class="fas fa-bars"></i></div>
+            <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Logo" class="nav-logo">
+            <h2 class="page-title">KISH APIs</h2>
+        </div>
+
+        <div class="docs-container">
+            
+            <!-- Hero -->
+            <div class="doc-hero">
+                <h1>API Documentation</h1>
+                <p>Complete access to Downloaders, Ephoto360 Text Effects, and AI Models. Build powerful applications with simple HTTP requests.</p>
+                
+                <!-- ✅ Updated Base URL with Copy Button -->
+                <div class="api-info-box">
+                    <span class="label">Base URL</span>
+                    <div class="url-row">
+                        <span class="url" id="baseUrlText">https://api.kishtech.co.ke</span>
+                        <button class="copy-base-btn" onclick="copyBaseUrl()">
+                            <i class="fas fa-copy"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <div class="tags">
+                    <span class="tag get">GET</span>
+                    <span class="tag post">POST</span>
+                    <span class="tag json">JSON</span>
+                    <span class="tag auth">API Key</span>
+                </div>
+            </div>
+
+            <!-- Auth -->
+            <h2 class="section-title"><i class="fas fa-key"></i> Authentication</h2>
+            <div class="endpoint-card" style="padding: 20px; margin-bottom: 40px;">
+                <p style="margin-bottom: 10px;">All API requests require a valid <code style="background:rgba(0,255,136,0.1); color:var(--primary); padding:2px 6px; border-radius:4px;">apikey</code> parameter.</p>
+                <p><strong>Free Test Key:</strong> <code style="background:rgba(0,255,136,0.1); color:var(--primary); padding:2px 6px; border-radius:4px;">kish</code></p>
+            </div>
+
+            <!-- GET Endpoints -->
+            <h2 class="section-title"><i class="fas fa-arrow-down"></i> GET Endpoints</h2>
+
+            <!-- YouTube MP3 -->
+            <div class="endpoint-card">
+                <div class="ep-header">
+                    <span class="tag get">GET</span>
+                    <h3>YouTube MP3</h3>
+                </div>
+                <div class="ep-body">
+                    <div class="ep-url">
+                        <span>/api/download/ytmp3</span>
+                        <button onclick="copyText('/api/download/ytmp3', this)"><i class="fas fa-copy"></i></button>
+                    </div>
+                    <p class="ep-desc">Download YouTube videos as MP3 audio.</p>
+                    <table class="param-table">
+                        <tr><th>Parameter</th><th>Required</th><th>Description</th></tr>
+                        <tr><td><code>apikey</code></td><td class="req">Yes</td><td>Your API key</td></tr>
+                        <tr><td><code>url</code></td><td class="req">Yes</td><td>The YouTube video URL</td></tr>
+                    </table>
+
+                    <div class="lang-tabs">
+                        <div class="lang-tab active" onclick="switchTab(this, 0)">cURL</div>
+                        <div class="lang-tab" onclick="switchTab(this, 1)">JavaScript</div>
+                    </div>
+                    <div class="lang-panel active">
+                        <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+                        <pre><code class="language-bash">curl -X GET "https://api.kishtech.co.ke/api/download/ytmp3?apikey=kish&url=https://youtu.be/dQw4w9WgXcQ"</code></pre>
+                    </div>
+                    <div class="lang-panel">
+                        <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+                        <pre><code class="language-javascript">const axios = require('axios');
+const { data } = await axios.get("https://api.kishtech.co.ke/api/download/ytmp3?apikey=kish&url=https://youtu.be/dQw4w9WgXcQ");
+console.log(data.result);</code></pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TikTok -->
+            <div class="endpoint-card">
+                <div class="ep-header">
+                    <span class="tag get">GET</span>
+                    <h3>TikTok</h3>
+                </div>
+                <div class="ep-body">
+                    <div class="ep-url">
+                        <span>/api/download/tiktok</span>
+                        <button onclick="copyText('/api/download/tiktok', this)"><i class="fas fa-copy"></i></button>
+                    </div>
+                    <p class="ep-desc">Download TikTok video without watermark.</p>
+                    <table class="param-table">
+                        <tr><th>Parameter</th><th>Required</th><th>Description</th></tr>
+                        <tr><td><code>apikey</code></td><td class="req">Yes</td><td>Your API key</td></tr>
+                        <tr><td><code>url</code></td><td class="req">Yes</td><td>The TikTok video URL</td></tr>
+                    </table>
+
+                    <div class="lang-tabs">
+                        <div class="lang-tab active" onclick="switchTab(this, 0)">cURL</div>
+                    </div>
+                    <div class="lang-panel active">
+                        <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+                        <pre><code class="language-bash">curl -X GET "https://api.kishtech.co.ke/api/download/tiktok?apikey=kish&url=https://vt.tiktok.com/ZSGrUu6q1/"</code></pre>
+                    </div>
+                </div>
+            </div>
+
+            <!-- POST Endpoints -->
+            <h2 class="section-title"><i class="fas fa-arrow-up"></i> POST Endpoints</h2>
+            <div class="endpoint-card" style="padding: 20px;">
+                <p class="ep-desc">POST endpoints accept data in the request body. Here is an example:</p>
+                <div class="ep-url" style="margin-top: 15px;">
+                    <span>/api/tools/imageupscaler</span>
+                    <button onclick="copyText('/api/tools/imageupscaler', this)"><i class="fas fa-copy"></i></button>
+                </div>
+                <div class="lang-tabs">
+                    <div class="lang-tab active" onclick="switchTab(this, 0)">cURL</div>
+                </div>
+                <div class="lang-panel active">
+                    <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
+                    <pre><code class="language-bash">curl -X POST "https://api.kishtech.co.ke/api/tools/imageupscaler" \
+  -H "Content-Type: application/json" \
+  -d '{"apikey": "kish", "url": "https://example.com/image.jpg"}'</code></pre>
+                </div>
+            </div>
+
+            <div class="footer">
+                <p>&copy; 2024-<script>document.write(new Date().getFullYear())</script> <a href="/" style="color:var(--primary); text-decoration:none;">Kish Tech</a>. All rights reserved.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Sidebar
+        const sidebar = document.querySelector('.sidebar');
+        document.querySelector('.menu-toggle').addEventListener('click', () => sidebar.classList.add('active'));
+        document.querySelector('.sidebar-close').addEventListener('click', () => sidebar.classList.remove('active'));
+
+        // Tabs
+        function switchTab(tab, index) {
+            const card = tab.closest('.ep-body');
+            card.querySelectorAll('.lang-tab').forEach(t => t.classList.remove('active'));
+            card.querySelectorAll('.lang-panel').forEach(p => p.classList.remove('active'));
+            tab.classList.add('active');
+            card.querySelectorAll('.lang-panel')[index].classList.add('active');
+        }
+
+        // Copy Code
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            navigator.clipboard.writeText(pre.textContent).then(() => {
+                btn.innerHTML = '<i class="fas fa-check"></i>';
+                setTimeout(() => btn.innerHTML = '<i class="fas fa-copy"></i>', 1500);
+            });
+        }
+
+        // Copy Text (Endpoints)
+        function copyText(text, btn) {
+            navigator.clipboard.writeText(text).then(() => {
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check"></i>';
+                setTimeout(() => btn.innerHTML = original, 1500);
+            });
+        }
+
+        // ✅ Copy Base URL
+        function copyBaseUrl() {
+            const urlText = document.getElementById('baseUrlText').innerText;
+            const btn = event.currentTarget;
+            navigator.clipboard.writeText(urlText).then(() => {
+                const original = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-check"></i> Copied!';
+                setTimeout(() => btn.innerHTML = original, 1500);
+            });
+        }
+
+        Prism.highlightAll();
+    </script>
+</body>
+</html>
