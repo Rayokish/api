@@ -398,11 +398,11 @@
 
             <div class="dashboard-section anim">
                 <div class="section-header">
-                    <h3 class="section-title"><i class="fas fa-key"></i> Free Api Key:</h3>
+                    <h3 class="section-title"><i class="fas fa-key"></i> API Access:</h3>
                     <button class="api-key-btn" id="checkApiKeyBtn">CHECK</button>
                 </div>
                 <div class="api-key-display">
-                    <code>kish</code>
+                    <code>No public key is registered by default.</code>
                 </div>
             </div>
 
@@ -595,13 +595,15 @@
             const copyApiKeyResponse = document.getElementById("copyApiKeyResponse");
 
             checkApiKeyBtn.addEventListener("click", async () => {
+                const key = window.prompt("Enter your registered Kish API key:");
+                if (!key) return;
                 const _savedScroll = window.scrollY || window.pageYOffset;
                 document.body.style.top = `-${_savedScroll}px`;
                 apiKeyModal.classList.add("active");
                 document.body.classList.add("modal-open");
 
                 try {
-                    const response = await fetch("/checkapikey?apikey=kish");
+                    const response = await fetch("/checkapikey", { headers: { "X-API-Key": key.trim() } });
                     const data = await response.json();
                     apiKeyResponseContent.textContent = JSON.stringify(data, null, 2);
                 } catch (error) {

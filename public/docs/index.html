@@ -221,7 +221,7 @@
             <h2 class="section-title"><i class="fas fa-key"></i> Authentication</h2>
             <div class="endpoint-card" style="padding: 20px; margin-bottom: 40px;">
                 <p style="margin-bottom: 10px;">All API requests require a valid <code style="background:rgba(0,255,136,0.1); color:var(--primary); padding:2px 6px; border-radius:4px;">apikey</code> parameter.</p>
-                <p><strong>Free Test Key:</strong> <code style="background:rgba(0,255,136,0.1); color:var(--primary); padding:2px 6px; border-radius:4px;">kish</code></p>
+                <p>Keys are registered manually by an administrator. No public test key is enabled by default. Use your registered key; prefer the <code>X-API-Key</code> header so it is not placed in URLs or logs.</p>
             </div>
 
             <!-- GET Endpoints -->
@@ -241,7 +241,7 @@
                     <p class="ep-desc">Download YouTube videos as MP3 audio.</p>
                     <table class="param-table">
                         <tr><th>Parameter</th><th>Required</th><th>Description</th></tr>
-                        <tr><td><code>apikey</code></td><td class="req">Yes</td><td>Your API key</td></tr>
+                        <tr><td><code>X-API-Key</code> header or <code>apikey</code> query</td><td class="req">Yes</td><td>Registered customer API key (header recommended)</td></tr>
                         <tr><td><code>url</code></td><td class="req">Yes</td><td>The YouTube video URL</td></tr>
                     </table>
 
@@ -251,12 +251,13 @@
                     </div>
                     <div class="lang-panel active">
                         <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
-                        <pre><code class="language-bash">curl -X GET "https://api.kishtech.co.ke/api/download/ytmp3?apikey=kish&url=https://youtu.be/dQw4w9WgXcQ"</code></pre>
+                        <pre><code class="language-bash">curl -X GET "https://api.kishtech.co.ke/api/download/ytmp3?url=https://youtu.be/dQw4w9WgXcQ" \
+  -H "X-API-Key: $KISH_API_KEY"</code></pre>
                     </div>
                     <div class="lang-panel">
                         <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
                         <pre><code class="language-javascript">const axios = require('axios');
-const { data } = await axios.get("https://api.kishtech.co.ke/api/download/ytmp3?apikey=kish&url=https://youtu.be/dQw4w9WgXcQ");
+const { data } = await axios.get("https://api.kishtech.co.ke/api/download/ytmp3?url=https://youtu.be/dQw4w9WgXcQ", { headers: { "X-API-Key": process.env.KISH_API_KEY } });
 console.log(data.result);</code></pre>
                     </div>
                 </div>
@@ -276,7 +277,7 @@ console.log(data.result);</code></pre>
                     <p class="ep-desc">Download TikTok video without watermark.</p>
                     <table class="param-table">
                         <tr><th>Parameter</th><th>Required</th><th>Description</th></tr>
-                        <tr><td><code>apikey</code></td><td class="req">Yes</td><td>Your API key</td></tr>
+                        <tr><td><code>X-API-Key</code> header or <code>apikey</code> query</td><td class="req">Yes</td><td>Registered customer API key (header recommended)</td></tr>
                         <tr><td><code>url</code></td><td class="req">Yes</td><td>The TikTok video URL</td></tr>
                     </table>
 
@@ -285,29 +286,13 @@ console.log(data.result);</code></pre>
                     </div>
                     <div class="lang-panel active">
                         <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
-                        <pre><code class="language-bash">curl -X GET "https://api.kishtech.co.ke/api/download/tiktok?apikey=kish&url=https://vt.tiktok.com/ZSGrUu6q1/"</code></pre>
+                        <pre><code class="language-bash">curl -X GET "https://api.kishtech.co.ke/api/download/tiktok?url=https://vt.tiktok.com/ZSGrUu6q1/" \
+  -H "X-API-Key: $KISH_API_KEY"</code></pre>
                     </div>
                 </div>
             </div>
 
-            <!-- POST Endpoints -->
-            <h2 class="section-title"><i class="fas fa-arrow-up"></i> POST Endpoints</h2>
-            <div class="endpoint-card" style="padding: 20px;">
-                <p class="ep-desc">POST endpoints accept data in the request body. Here is an example:</p>
-                <div class="ep-url" style="margin-top: 15px;">
-                    <span>/api/tools/imageupscaler</span>
-                    <button onclick="copyText('/api/tools/imageupscaler', this)"><i class="fas fa-copy"></i></button>
-                </div>
-                <div class="lang-tabs">
-                    <div class="lang-tab active" onclick="switchTab(this, 0)">cURL</div>
-                </div>
-                <div class="lang-panel active">
-                    <button class="copy-code" onclick="copyCode(this)"><i class="fas fa-copy"></i></button>
-                    <pre><code class="language-bash">curl -X POST "https://api.kishtech.co.ke/api/tools/imageupscaler" \
-  -H "Content-Type: application/json" \
-  -d '{"apikey": "kish", "url": "https://example.com/image.jpg"}'</code></pre>
-                </div>
-            </div>
+            <p class="ep-desc">The mounted API currently exposes the GET endpoints listed above. No POST tools routes are available.</p>
 
             <div class="footer">
                 <p>&copy; 2024-<script>document.write(new Date().getFullYear())</script> <a href="/" style="color:var(--primary); text-decoration:none;">Kish Tech</a>. All rights reserved.</p>

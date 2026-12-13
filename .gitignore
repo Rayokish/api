@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+!.env.example
+routes/status.json
+routes/status.json.tmp
+database/apikeys.json
+database/.apikeys-*.tmp

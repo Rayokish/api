@@ -4,6 +4,8 @@ const os = require('os');
 const fs = require('fs');
 const path = require('path');
 const statusMonitor = require('../middleware/statusMonitor');
+const apiKeyService = require('../services/apiKeyService');
+const config = require('../config');
 const startTime = Date.now();
 
 const UPDATE_INTERVAL = 1000;
@@ -100,7 +102,8 @@ function updateStatsFile() {
 }
 
 initializeDataFile();
-setInterval(updateStatsFile, UPDATE_INTERVAL);
+const statsInterval = setInterval(updateStatsFile, UPDATE_INTERVAL);
+if (typeof statsInterval.unref === 'function') statsInterval.unref();
 updateStatsFile();
 
 router.get('/runtime', (req, res) => {
@@ -154,40 +157,18 @@ router.get('/health', (req, res) => {
   }
 });
 
-// ✅ API Key check route
-router.get('/checkapikey', (req, res) => {
-  const { apikey } = req.query;
-
-  if (!apikey) {
-    return res.status(400).json({
-      status: 400,
-      success: false,
-      creator: 'Kish',
-      error: 'API key is required'
-    });
+// Account lookup only returns data belonging to the supplied registered key.
+router.get('/checkapikey', async (req, res) => {
+  const apikey = typeof req.query.apikey === 'string' ? req.query.apikey : req.get('x-api-key');
+  if (!apikey) return res.status(401).json({ status: 401, success: false, creator: config.creator, message: 'API key is required' });
+  try {
+    const result = await apiKeyService.lookup(apikey);
+    if (!result) return res.status(401).json({ status: 401, success: false, creator: config.creator, message: 'Unregistered API Key Detected!' });
+    return res.json({ status: 200, success: true, creator: config.creator, result });
+  } catch (error) {
+    console.error('Account lookup failed:', error.message);
+    return res.status(503).json({ status: 503, success: false, creator: config.creator, message: 'Account service temporarily unavailable' });
   }
-
-  if (apikey === 'kish') {
-    return res.json({
-      status: 200,
-      success: true,
-      creator: 'Kish',
-      result: {
-        key: 'kish',
-        plan: 'Free Tier',
-        status: 'Active',
-        limit: '1,000 requests per day', // ✅ Changed from Unlimited
-        message: 'Welcome to Kish API!'
-      }
-    });
-  }
-
-  return res.status(401).json({
-    status: 401,
-    success: false,
-    creator: 'Kish',
-    error: 'Invalid API key'
-  });
 });
 
 module.exports = router;

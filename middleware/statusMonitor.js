@@ -4,6 +4,7 @@ const axios = require('axios');
 const { execFile } = require('child_process');
 const { promisify } = require('util');
 const config = require('../config');
+const apiKeyAuth = require('./apiKeyAuth');
 
 const execFileAsync = promisify(execFile);
 
@@ -113,6 +114,7 @@ class StatusMonitor {
             
             const response = await axios.get(`${baseURL}${endpoint.path}`, {
                 params: { [queryParam]: endpoint.testUrl },
+                headers: { 'X-Kish-Internal-Probe': apiKeyAuth.INTERNAL_PROBE_SECRET },
                 timeout: 30000 
             });
 

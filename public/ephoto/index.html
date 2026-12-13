@@ -1070,7 +1070,7 @@
                 </div>
                 <div class="form-group">
                     <label class="form-label" for="apiKey">ApiKey</label>
-                    <input type="text" class="form-control" id="apiKey" value="kish" placeholder="Enter your API key">
+                    <input type="password" class="form-control" id="apiKey" autocomplete="off" placeholder="Enter your registered API key">
                 </div>
                 <div id="dynamicFields"></div>
                 <button class="btn-test" id="executeTest"><i class="fas fa-play"></i> Test Endpoint</button>
@@ -1407,7 +1407,6 @@
                 currentEndpoint = button.dataset.endpoint;
                 currentParams = JSON.parse(button.dataset.params);
 
-                apiKeyInput.value = 'kish';
 
                 dynamicFields.innerHTML = '';
                 for (const key in currentParams) {
@@ -1464,7 +1463,6 @@
 
         function updateEndpointUrl() {
             const params = {};
-            if (apiKeyInput.value) params.apikey = apiKeyInput.value;
             const inputs = dynamicFields.querySelectorAll('.form-control');
             inputs.forEach(input => { params[input.id] = input.value; });
 
@@ -1478,8 +1476,8 @@
         });
 
         executeTest.addEventListener('click', async () => {
+            if (!apiKeyInput.value.trim()) { alert('Enter your registered API key first.'); return; }
             const params = {};
-            if (apiKeyInput.value) params.apikey = apiKeyInput.value;
             const inputs = dynamicFields.querySelectorAll('.form-control');
             inputs.forEach(input => { params[input.id] = input.value; });
 
@@ -1490,7 +1488,7 @@
                 executeTest.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
                 executeTest.disabled = true;
 
-                const response = await fetch(url);
+                const response = await fetch(url, { headers: { 'X-API-Key': apiKeyInput.value.trim() } });
                 let data;
                 try { data = await response.json(); }
                 catch { data = { status: response.status, statusText: response.statusText, body: await response.text() }; }
