@@ -1,6 +1,12 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AIzaSyCx9mTjPhylwXwLH5Z2yYVoUUDW1MZ47u0";
+// ✅ Strictly uses the Render Environment Variable
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+
+if (!GEMINI_API_KEY) {
+    console.error("❌ CRITICAL: GEMINI_API_KEY is missing from environment variables!");
+}
+
 const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
 
 const chatHistories = new Map();
@@ -14,7 +20,8 @@ async function gpt2(query, user = "default") {
         }
         const history = chatHistories.get(user);
 
-        const model = genAI.getGenerativeModel({ model: "gemini-2.5-flash" });
+        // ✅ Changed to the working preview model
+        const model = genAI.getGenerativeModel({ model: "gemini-3.8-flash" });
         const chat = model.startChat({ history });
 
         const result = await chat.sendMessage(query);
