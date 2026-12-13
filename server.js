@@ -51,12 +51,27 @@ app.get('/ephoto', (req, res) => {
 });
 
 // ============================================================
-// API ROUTES
+// API ROUTES WITH SAFETY CHECKS
 // ============================================================
 const { statusEndpoints, downloaderEndpoints, ephotoEndpoints } = require('./routes');
-app.use('/', statusEndpoints);
-app.use('/api/download', downloaderEndpoints);
-app.use('/api/ephoto', ephotoEndpoints);
+
+if (typeof statusEndpoints === 'function') {
+    app.use('/', statusEndpoints);
+} else {
+    console.error('❌ CRITICAL ERROR: statusEndpoints is not a valid router. Check routes/status.js!');
+}
+
+if (typeof downloaderEndpoints === 'function') {
+    app.use('/api/download', downloaderEndpoints);
+} else {
+    console.error('❌ CRITICAL ERROR: downloaderEndpoints is not a valid router. Check routes/downloader.js!');
+}
+
+if (typeof ephotoEndpoints === 'function') {
+    app.use('/api/ephoto', ephotoEndpoints);
+} else {
+    console.error('❌ CRITICAL ERROR: ephotoEndpoints is not a valid router. Check routes/ephoto.js!');
+}
 
 // ✅ JSON 404 for API routes (before HTML fallback)
 app.use('/api', (req, res) => {
