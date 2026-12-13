@@ -108,7 +108,7 @@ router.get('/runtime', (req, res) => {
   res.json({ runtime: stats.runtime || '0s' });
 });
 
-// ✅ FIXED: memory now shows USED / TOTAL, not FREE / TOTAL
+// ✅ Main /status route (Nested)
 router.get('/status', (req, res) => {
   const stats = readStatsFile() || {};
   const health = statusMonitor.getStatus();
@@ -133,6 +133,16 @@ router.get('/status', (req, res) => {
   });
 });
 
+// ✅ Hidden route for dashboard badges
+router.get('/endpoint-status', (req, res) => {
+  const health = statusMonitor.getStatus();
+  res.json({
+    overall: health.overall,
+    lastCheck: health.lastCheck,
+    endpoints: health.endpoints
+  });
+});
+
 router.get('/health', (req, res) => {
   const health = statusMonitor.getStatus();
   if (health.overall === 'active') {
@@ -144,7 +154,7 @@ router.get('/health', (req, res) => {
   }
 });
 
-// ✅ ADDED: The missing API Key check route
+// ✅ API Key check route
 router.get('/checkapikey', (req, res) => {
   const { apikey } = req.query;
 
@@ -166,7 +176,7 @@ router.get('/checkapikey', (req, res) => {
         key: 'kish',
         plan: 'Free Tier',
         status: 'Active',
-        limit: 'Unlimited (for now)',
+        limit: '1,000 requests per day', // ✅ Changed from Unlimited
         message: 'Welcome to Kish API!'
       }
     });
