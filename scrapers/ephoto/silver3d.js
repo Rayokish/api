@@ -3,7 +3,8 @@ const cheerio = require('cheerio');
 
 async function silver3dEffect(text) {
     try {
-        const url = 'https://en.ephoto360.com/create-glossy-silver-3d-text-effect-online.html';
+        // ✅ Using the correct URL with the numbers at the end
+        const url = 'https://en.ephoto360.com/create-glossy-silver-3d-text-effect-online-802.html';
         
         const { data } = await axios.get(url, {
             headers: {
@@ -13,9 +14,8 @@ async function silver3dEffect(text) {
         
         const $ = cheerio.load(data);
         
-        let token = $('input[name="_token"]').val();
-
-        if (!token) throw new Error('Could not find token');
+        let token = $('input[name="_token"]').val() || $('input[name="token"]').val();
+        if (!token) throw new Error('Could not find token on the page');
 
         const formData = new URLSearchParams();
         formData.append('text', text);
@@ -32,9 +32,10 @@ async function silver3dEffect(text) {
 
         const $$ = cheerio.load(response.data);
         
-        let imageUrl = $$('.btn-download').attr('href');
+        // Added a fallback in case they change the button class
+        let imageUrl = $$('.btn-download').attr('href') || $$('a[href*=".jpg"]').attr('href');
 
-        if (!imageUrl) throw new Error('Could not extract image URL');
+        if (!imageUrl) throw new Error('Could not extract image URL from the response');
 
         if (!imageUrl.startsWith('http')) {
             imageUrl = 'https://en.ephoto360.com' + imageUrl;
