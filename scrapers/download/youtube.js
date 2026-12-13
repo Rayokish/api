@@ -1,8 +1,22 @@
-
 const youtubedl = require('youtube-dl-exec');
+const fs = require('fs');
+const path = require('path');
 
 const EXTRACTION_TIMEOUT = 90000;
 const MAX_BUFFER = 20 * 1024 * 1024;
+
+// ✅ Write the cookies from Render Environment to a temp file on startup
+const cookiePath = path.join(__dirname, 'youtube-cookies.txt');
+if (process.env.YT_COOKIES) {
+    try {
+        fs.writeFileSync(cookiePath, process.env.YT_COOKIES);
+        console.log('✅ YouTube cookies loaded from environment.');
+    } catch (e) {
+        console.error('❌ Failed to write cookies file:', e.message);
+    }
+} else {
+    console.warn('⚠️ No YT_COOKIES environment variable found. YouTube might block requests.');
+}
 
 // Serialize YouTube requests within this Node.js process.
 let requestQueue = Promise.resolve();
@@ -167,6 +181,9 @@ async function performExtraction(videoId, format) {
                 dumpSingleJson: true,
                 noPlaylist: true,
                 format: getFormatSelector(format),
+                
+                // ✅ Tell yt-dlp to use the cookies we saved earlier
+                cookies: cookiePath,
 
                 // JavaScript challenge runtime
                 jsRuntimes: 'deno',
