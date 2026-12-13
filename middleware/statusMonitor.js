@@ -230,7 +230,7 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// YOUTUBE ENDPOINTS (Now using /health to save resources)
+// YOUTUBE ENDPOINTS (Using /health)
 // ============================================================
 
 statusMonitor.registerEndpoint('YouTube MP3', '/api/ai/health', 'check', 'q');
@@ -255,7 +255,7 @@ statusMonitor.registerEndpoint('Silver 3D', '/api/ephoto/text-effect/silver-3d',
 statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorful-neon', 'KISH', 'text');
 
 // ============================================================
-// AI ENDPOINTS (Health check only, no generation quota used)
+// AI ENDPOINTS (Using /health)
 // ============================================================
 
 statusMonitor.registerEndpoint('Kish GPT', '/api/ai/health', 'check', 'q');
