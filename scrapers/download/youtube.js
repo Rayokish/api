@@ -1,44 +1,150 @@
-const axios = require('axios');
 
+const youtubedl = require('youtube-dl-exec');
+
+const YOUTUBE_REGEX = /^[a-zA-Z0-9_-]{11}$/;
+
+/**
+ * Extract and normalize YouTube video ID.
+ * Supports:
+ * - youtube.com/watch?v=
+ * - youtu.be/
+ * - youtube.com/shorts/
+ * - youtube.com/live/
+ * - youtube.com/embed/
+ * - youtube-nocookie.com/embed/
+ */
+function extractVideoId(input) {
+    if (typeof input !== 'string' || !input.trim()) {
+        throw new Error('YouTube URL is required');
+    }
+
+    let parsed;
+
+    try {
+        const value = input.trim();
+        parsed = new URL(
+            /^[a-zA-Z][a-zA-Z\d+.-]*:/.test(value)
+                ? value
+                : `https://${value}`
+        );
+    } catch {
+        throw new Error('Invalid YouTube URL');
+    }
+
+    const hostname = parsed.hostname.toLowerCase();
+
+    const allowedHosts = [
+        'youtube.com',
+        'www.youtube.com',
+        'm.youtube.com',
+        'music.youtube.com',
+        'youtube-nocookie.com',
+        'www.youtube-nocookie.com',
+        'youtu.be',
+        'www.youtu.be'
+    ];
+
+    if (!allowedHosts.includes(hostname)) {
+        throw new Error('Invalid YouTube domain');
+    }
+
+    let videoId = null;
+
+    if (hostname.includes('youtu.be')) {
+        videoId = parsed.pathname.split('/').filter(Boolean)[0];
+    } else if (parsed.pathname === '/watch') {
+        videoId = parsed.searchParams.get('v');
+    } else {
+        const match = parsed.pathname.match(
+            /^\/(?:shorts|live|embed|v)\/([a-zA-Z0-9_-]{11})/
+        );
+
+        if (match) {
+            videoId = match[1];
+        }
+    }
+
+    if (!videoId || !YOUTUBE_REGEX.test(videoId)) {
+        throw new Error('Invalid or unsupported YouTube video URL');
+    }
+
+    return videoId;
+}
+
+/**
+ * YouTube direct media extractor.
+ *
+ * @param {string} url YouTube URL
+ * @param {'mp3'|'mp4'} format Requested format
+ */
 async function ytDl(url, format) {
     try {
-        const isYouTubeUrl = /^(?:(?:https?:)?\/\/)?(?:(?:(?:www|m(?:usic)?)\.)?youtu(?:\.be|be\.com)\/(?:shorts\/|live\/|v\/e(?:mbed)?\/|watch(?:\/|\?(?:\S+=\S+&)*v=)|oembed\?url=https?%3A\/\/(?:www|m(?:usic)?)\.youtube\.com\/watch\?(?:\S+=\S+&)*v%3D|attribution_link\?(?:\S+=\S+&)*u=(?:\/|%2F)watch(?:\?|%3F)v(?:=|%3D))?|www\.youtube-nocookie\.com\/embed\/)(([\w-]{11}))[\?&#]?\S*$/;
-        
-        if (!isYouTubeUrl.test(url)) {
-            throw new Error("Invalid YouTube URL");
+        if (!['mp3', 'mp4'].includes(format)) {
+            throw new Error(
+                "Invalid format. Only 'mp3' or 'mp4' are supported"
+            );
         }
 
-        if (format !== 'mp3' && format !== 'mp4') {
-            throw new Error("Invalid format. Only 'mp3' or 'mp4' are supported");
-        }
+        const videoId = extractVideoId(url);
 
-        // ✅ Using Vevioz API (Pure Node.js)
-        const apiUrl = format === 'mp3' 
-            ? `https://api.vevioz.com/api/button/mp3/${url}` 
-            : `https://api.vevioz.com/api/button/mp4/${url}`;
+        const videoUrl = `https://www.youtube.com/watch?v=${videoId}`;
 
-        const response = await axios.get(apiUrl, {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-            },
-            timeout: 15000
+        // Select one directly accessible media stream.
+        // Direct URLs cannot merge separate DASH audio/video streams.
+        const formatSelector = format === 'mp3'
+            ? 'bestaudio[acodec!=none]/bestaudio'
+            : 'best[ext=mp4][vcodec!=none][acodec!=none]';
+
+        const info = await youtubedl(videoUrl, {
+            dumpSingleJson: true,
+            noWarnings: true,
+            noPlaylist: true,
+            quiet: true,
+            noCheckCertificates: false,
+            format: formatSelector,
+            socketTimeout: 20,
+            retries: 2,
+            extractorRetries: 2
+        }, {
+            timeout: 45000,
+            maxBuffer: 10 * 1024 * 1024
         });
 
-        const html = response.data;
-        const downloadUrlMatch = html.match(/href="([^"]+)"/);
-        
-        if (!downloadUrlMatch || !downloadUrlMatch[1]) {
-            throw new Error("Failed to extract YouTube download link.");
+        if (!info || typeof info !== 'object') {
+            throw new Error('YouTube returned invalid video information');
         }
+
+        // yt-dlp returns the selected stream URL for single-format extraction.
+        let downloadUrl = info.url;
+
+        // Fallback to the selected download format, if available.
+        if (!downloadUrl && Array.isArray(info.requested_downloads)) {
+            downloadUrl = info.requested_downloads[0]?.url;
+        }
+
+        if (!downloadUrl || !/^https?:\/\//i.test(downloadUrl)) {
+            throw new Error(
+                'Could not extract a direct YouTube media URL'
+            );
+        }
+
+        const actualFormat = info.ext || 'unknown';
 
         return {
             format: format,
-            title: "YouTube Media",
-            download_url: downloadUrlMatch[1]
+            title: info.title || 'YouTube Media',
+            duration: info.duration || 0,
+            thumbnail: info.thumbnail || null,
+            download_url: downloadUrl,
+            ext: actualFormat
         };
 
     } catch (error) {
-        throw new Error(error.message || "Failed to process YouTube link");
+        console.error('[YouTube] Extraction failed:', error.message);
+
+        throw new Error(
+            error.message || 'Failed to process YouTube link'
+        );
     }
 }
 
