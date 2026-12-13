@@ -1,38 +1,35 @@
-const { GoogleGenerativeAI } = require("@google/generative-ai");
-
-// ✅ Strictly uses the Render Environment Variable
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-
-if (!GEMINI_API_KEY) {
-    console.error("❌ CRITICAL: GEMINI_API_KEY is missing from environment variables!");
-}
-
-const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-
-const chatHistories = new Map();
+const axios = require('axios');
 
 async function gpt2(query, user = "default") {
     try {
         if (!query) throw new Error("Query is required");
 
-        if (!chatHistories.has(user)) {
-            chatHistories.set(user, []);
-        }
-        const history = chatHistories.get(user);
+        // ✅ Using Pollinations OpenAI-compatible endpoint
+        const response = await axios.post(
+            'https://gen.pollinations.ai/v1/chat/completions',
+            {
+                model: "openai", // Pollinations routes this to a capable model
+                messages: [
+                    { role: "user", content: query }
+                ]
+            },
+            {
+                headers: {
+                    // ✅ Requires your Pollinations secret key (sk_...)
+                    'Authorization': `Bearer ${process.env.POLLINATIONS_API_KEY}`,
+                    'Content-Type': 'application/json'
+                },
+                timeout: 30000
+            }
+        );
 
-        // ✅ Changed to the working preview model
-        const model = genAI.getGenerativeModel({ model: "gemini-3-flash-preview" });
-        const chat = model.startChat({ history });
+        const reply = response.data?.choices?.[0]?.message?.content;
 
-        const result = await chat.sendMessage(query);
-        const reply = result.response.text();
+        if (!reply) throw new Error("No response from Pollinations API");
 
-        history.push({ role: "user", parts: [{ text: query }] });
-        history.push({ role: "model", parts: [{ text: reply }] });
-        
-        if (history.length > 20) history.splice(0, history.length - 20);
-
+        // Return the same structure your route expects
         return { user, query, response: reply };
+
     } catch (error) {
         throw new Error(`GPT-2 Error: ${error.message}`);
     }
