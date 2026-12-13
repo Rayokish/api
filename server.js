@@ -54,7 +54,6 @@ app.get('/ai', (req, res) => {
     res.sendFile(path.join(__dirname, 'public/ai'));
 });
 
-// ✅ ADD THIS EXACT BLOCK:
 app.get('/docs', (req, res) => {
     res.sendFile(path.join(__dirname, 'public/docs'));
 });
@@ -62,7 +61,8 @@ app.get('/docs', (req, res) => {
 // ============================================================
 // API ROUTES WITH SAFETY CHECKS
 // ============================================================
-const { statusEndpoints, downloaderEndpoints, ephotoEndpoints } = require('./routes');
+// ✅ FIXED: Added aiEndpoints to the destructuring
+const { statusEndpoints, downloaderEndpoints, ephotoEndpoints, aiEndpoints } = require('./routes');
 
 if (typeof statusEndpoints === 'function') {
     app.use('/', statusEndpoints);
@@ -80,6 +80,13 @@ if (typeof ephotoEndpoints === 'function') {
     app.use('/api/ephoto', ephotoEndpoints);
 } else {
     console.error('❌ CRITICAL ERROR: ephotoEndpoints is not a valid router. Check routes/ephoto.js!');
+}
+
+// ✅ ADDED: Mount the AI routes
+if (typeof aiEndpoints === 'function') {
+    app.use('/api/ai', aiEndpoints);
+} else {
+    console.error('❌ CRITICAL ERROR: aiEndpoints is not a valid router. Check routes/ai.js!');
 }
 
 // ✅ JSON 404 for API routes (before HTML fallback)
