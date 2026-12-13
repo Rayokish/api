@@ -19,7 +19,7 @@ async function vision(imageUrl, prompt = "Describe this image in detail") {
         const mimeType = imageResponse.headers['content-type'];
 
         // ✅ Changed to the working preview model
-        const model = genAI.getGenerativeModel({ model: 'gemini-3-flash-preview' });
+        const model = genAI.getGenerativeModel({ model: 'gemini-3.1-flash-lite' });
         
         const result = await model.generateContent({
             contents: [{
