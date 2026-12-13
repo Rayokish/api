@@ -89,7 +89,7 @@ if (typeof aiEndpoints === 'function') {
     console.error('❌ CRITICAL ERROR: aiEndpoints is not a valid router. Check routes/ai.js!');
 }
 
-// ✅ JSON 404 for API routes (before HTML fallback)
+// ✅ JSON 404 for API routes 
 app.use('/api', (req, res) => {
     res.status(404).json({
         status: 404,
