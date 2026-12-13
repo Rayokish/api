@@ -17,7 +17,7 @@ async function gpt(query) {
     try {
         if (!query) throw new Error("Query is required");
 
-        const model = genAI.getGenerativeModel({ model: "gemini-1.5-flash" });
+        const model = genAI.getGenerativeModel({ model: "gemini-3-flash-preview" });
         const prompt = `${SYSTEM_INSTRUCTION}\n\nHuman: ${query}`;
         
         const result = await model.generateContent(prompt);
