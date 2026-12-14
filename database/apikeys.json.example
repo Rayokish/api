@@ -1,1 +1,21 @@
-{}
+{
+  "__meta": {
+    "bootstrapVersion": 2
+  },
+  "61f793077e04b9295567eb526c3f22fa1227174094f44875f5312381da4ce296": {
+    "apikey": "kish",
+    "username": "Kish",
+    "plan": "Free",
+    "status": "Active",
+    "limit": 1500,
+    "used": 0,
+    "registeredDate": "2026-12-14T00:00:00.000Z",
+    "expiryDate": null,
+    "lastRequestDate": null,
+    "customMessage": "Welcome to Kish API!",
+    "usageDate": "2026-12-14",
+    "metadata": {
+      "defaultKey": true
+    }
+  }
+}

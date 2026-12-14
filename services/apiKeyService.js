@@ -6,6 +6,8 @@ const crypto = require('crypto');
 
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, '../database'));
 const DATA_FILE = path.join(DATA_DIR, 'apikeys.json');
+const DEFAULT_KEY = 'kish';
+const DEFAULT_KEY_ID = crypto.createHash('sha256').update(DEFAULT_KEY).digest('hex');
 let queue = Promise.resolve();
 
 function serialize(operation) {
@@ -34,7 +36,32 @@ async function ensureDatabase() {
 }
 async function readDatabase() {
   await ensureDatabase();
-  try { return normalizeDatabase(JSON.parse(await fs.promises.readFile(DATA_FILE, 'utf8'))); }
+  try {
+    const db = normalizeDatabase(JSON.parse(await fs.promises.readFile(DATA_FILE, 'utf8')));
+    const meta = db.__meta && typeof db.__meta === 'object' ? db.__meta : {};
+    if (Number(meta.bootstrapVersion || 0) < 2) {
+      const existingKish = db[DEFAULT_KEY_ID];
+      if (!existingKish) {
+        db[DEFAULT_KEY_ID] = {
+          apikey: DEFAULT_KEY, username: 'Kish', plan: 'Free', status: 'Active', limit: 1500,
+          used: 0, registeredDate: new Date().toISOString(), expiryDate: null,
+          lastRequestDate: null, customMessage: 'Welcome to Kish API!', usageDate: todayUTC(),
+          metadata: { defaultKey: true }
+        };
+      } else {
+        // The explicitly designated default Free key has a 1,500-request daily quota.
+        existingKish.plan = 'Free';
+        existingKish.limit = 1500;
+      }
+      // Premium accounts using the former built-in 10,000 default move to unlimited.
+      for (const [id, account] of Object.entries(db)) {
+        if (/^[a-f0-9]{64}$/.test(id) && account && account.plan === 'Premium' && account.limit === 10000) account.limit = 0;
+      }
+      db.__meta = { ...meta, bootstrapVersion: 2 };
+      await atomicWrite(db);
+    }
+    return db;
+  }
   catch (error) {
     if (error instanceof SyntaxError) throw new Error(`API-key database is corrupted (${DATA_FILE}); refusing to overwrite it`);
     throw error;
@@ -57,7 +84,8 @@ function remaining(account) { return Math.max(0, Number(account.limit) - Number(
 function publicAccount(account, includeKey = false) {
   const result = {
     username: account.username, plan: account.plan, status: account.status,
-    limit: account.limit, used: account.used, remainingLimit: remaining(account),
+    limit: account.limit === 0 ? 'Unlimited' : account.limit,
+    used: account.used, remainingLimit: account.limit === 0 ? 'Unlimited' : remaining(account),
     registeredDate: account.registeredDate, expiryDate: account.expiryDate || null,
     lastRequestDate: account.lastRequestDate || null,
     customMessage: account.customMessage || '', metadata: account.metadata || {}
@@ -67,13 +95,13 @@ function publicAccount(account, includeKey = false) {
 }
 function validateAccount(account) {
   if (!account || !['Free', 'Premium'].includes(account.plan) || !['Active', 'Disabled'].includes(account.status)) throw new Error('Invalid API-key account record');
-  if (!Number.isSafeInteger(account.limit) || account.limit < 1 || !Number.isSafeInteger(account.used) || account.used < 0) throw new Error('Invalid API-key quota');
+  if (!Number.isSafeInteger(account.limit) || account.limit < 0 || (account.limit === 0 && account.plan !== 'Premium') || !Number.isSafeInteger(account.used) || account.used < 0) throw new Error('Invalid API-key quota');
 }
 function findKey(db, candidate) {
   if (typeof candidate !== 'string' || candidate.length < 1 || candidate.length > 512) return null;
   // Compare against every stored key of matching length, avoiding direct string equality.
   let match = null;
-  for (const account of Object.values(db)) if (safeEqual(candidate, account.apikey)) match = account;
+  for (const [id, account] of Object.entries(db)) if (/^[a-f0-9]{64}$/.test(id) && account && safeEqual(candidate, account.apikey)) match = account;
   return match;
 }
 
@@ -95,7 +123,7 @@ async function reserve(candidate) {
     refreshDay(account);
     if (account.status !== 'Active') return { error: 'disabled' };
     if (account.expiryDate && Date.parse(account.expiryDate) <= Date.now()) return { error: 'expired' };
-    if (remaining(account) <= 0) return { error: 'quota' };
+    if (account.limit > 0 && remaining(account) <= 0) return { error: 'quota' };
     account.used += 1;
     account.lastRequestDate = new Date().toISOString();
     await atomicWrite(db);
@@ -124,8 +152,9 @@ async function create(input = {}) {
     const db = await readDatabase();
     const plan = input.plan || 'Free';
     if (!['Free', 'Premium'].includes(plan)) throw new Error('plan must be Free or Premium');
-    const limit = input.limit == null ? Number(process.env[`${plan.toUpperCase()}_DAILY_LIMIT`] || (plan === 'Free' ? 1000 : 10000)) : Number(input.limit);
-    if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('limit must be a positive integer');
+    const configuredLimit = input.limit == null ? (process.env[`${plan.toUpperCase()}_DAILY_LIMIT`] || (plan === 'Free' ? 1500 : 'unlimited')) : input.limit;
+    const limit = typeof configuredLimit === 'string' && configuredLimit.toLowerCase() === 'unlimited' ? 0 : Number(configuredLimit);
+    if (!Number.isSafeInteger(limit) || limit < 0 || (limit === 0 && plan !== 'Premium')) throw new Error('limit must be a positive integer, or Unlimited for Premium');
     const apikey = `kish_${crypto.randomBytes(32).toString('base64url')}`;
     if (typeof apikey !== 'string' || apikey.length < 8 || apikey.length > 512) throw new Error('apikey must be 8-512 characters');
     if (findKey(db, apikey)) throw new Error('API key already exists');
@@ -151,7 +180,7 @@ function lookupById(db, id) {
 async function list() {
   return serialize(async () => {
     const db = await readDatabase();
-    return Object.entries(db).map(([id, account]) => ({ id, ...publicAccount(account), keySuffix: account.apikey.slice(-4) }));
+    return Object.entries(db).filter(([id, account]) => /^[a-f0-9]{64}$/.test(id) && account).map(([id, account]) => ({ id, ...publicAccount(account), keySuffix: account.apikey.slice(-4) }));
   });
 }
 async function stats(id) {
@@ -161,8 +190,20 @@ async function update(id, changes = {}) {
   return serialize(async () => {
     const db = await readDatabase(); const account = lookupById(db, id);
     if (changes.username !== undefined) { const username = String(changes.username).trim(); if (!username || username.length > 120) throw new Error('Invalid username'); account.username = username; }
-    if (changes.plan !== undefined) { if (!['Free', 'Premium'].includes(changes.plan)) throw new Error('plan must be Free or Premium'); account.plan = changes.plan; }
-    if (changes.limit !== undefined) { const limit = Number(changes.limit); if (!Number.isSafeInteger(limit) || limit < 1) throw new Error('limit must be a positive integer'); account.limit = limit; }
+    if (changes.plan !== undefined) {
+      if (!['Free', 'Premium'].includes(changes.plan)) throw new Error('plan must be Free or Premium');
+      const planChanged = account.plan !== changes.plan;
+      account.plan = changes.plan;
+      if (planChanged && changes.limit === undefined) {
+        if (changes.plan === 'Premium') account.limit = 0;
+        else if (account.limit === 0) account.limit = Number(process.env.FREE_DAILY_LIMIT || 1500);
+      }
+    }
+    if (changes.limit !== undefined) {
+      const limit = typeof changes.limit === 'string' && changes.limit.toLowerCase() === 'unlimited' ? 0 : Number(changes.limit);
+      if (!Number.isSafeInteger(limit) || limit < 0 || (limit === 0 && account.plan !== 'Premium')) throw new Error('limit must be a positive integer, or Unlimited for Premium');
+      account.limit = limit;
+    }
     if (changes.expiryDate !== undefined) account.expiryDate = validateDate(changes.expiryDate, 'expiryDate');
     if (changes.customMessage !== undefined) account.customMessage = String(changes.customMessage).slice(0, 1000);
     if (changes.status !== undefined) { if (!['Active', 'Disabled'].includes(changes.status)) throw new Error('status must be Active or Disabled'); account.status = changes.status; }

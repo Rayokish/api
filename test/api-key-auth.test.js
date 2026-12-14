@@ -10,6 +10,8 @@ const { execFileSync } = require('node:child_process');
 const testData = path.join(os.tmpdir(), `kish-api-test-${process.pid}-${Date.now()}`);
 process.env.DATA_DIR = testData;
 process.env.ADMIN_SECRET = 'test-admin-secret-only';
+process.env.FREE_DAILY_LIMIT = '1500';
+process.env.PREMIUM_DAILY_LIMIT = 'unlimited';
 const service = require('../services/apiKeyService');
 const app = require('../server');
 const apiKeyAuth = require('../middleware/apiKeyAuth');
@@ -43,6 +45,18 @@ async function request(url, options) {
   return { status: response.status, body };
 }
 const apiUrl = '/api/ephoto/text-effects';
+
+test('kish is registered as a 1,500/day Free key and reaches every API group', async () => {
+  const account = await service.lookup('kish');
+  assert.equal(account.username, 'Kish');
+  assert.equal(account.plan, 'Free');
+  assert.equal(account.limit, 1500);
+  assert.equal((await request(`${apiUrl}?apikey=kish`)).status, 200);
+  assert.equal((await request('/api/download/ytmp3?apikey=kish')).status, 400);
+  assert.equal((await request('/api/ai/gpt?apikey=kish')).status, 400);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal((await service.lookup('kish')).used, 1);
+});
 
 test('missing and arbitrary keys are rejected; gifted is not implicitly trusted', async () => {
   assert.equal((await request(apiUrl)).status, 401);
@@ -121,6 +135,15 @@ test('premium keys work and quota failures do not consume usage', async () => {
   assert.equal(invalidInput.status, 400);
   await new Promise(resolve => setTimeout(resolve, 20));
   assert.equal((await service.lookup(accounts.premium.apikey)).used, 1);
+});
+
+test('default Premium keys remain unlimited beyond 1,500 reservations', async () => {
+  const premium = await service.create({ username: 'Unlimited Premium Test', plan: 'Premium' });
+  assert.equal(premium.limit, 'Unlimited');
+  const reservations = await Promise.all(Array.from({ length: 1501 }, () => service.reserve(premium.apikey)));
+  assert.ok(reservations.every(result => result.account && !result.error));
+  assert.equal(reservations.at(-1).account.used, 1501);
+  assert.equal(reservations.at(-1).account.remainingLimit, 'Unlimited');
 });
 
 test('disabled, expired, and exhausted keys receive the correct statuses', async () => {
