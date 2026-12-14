@@ -595,7 +595,7 @@
             const copyApiKeyResponse = document.getElementById("copyApiKeyResponse");
 
             checkApiKeyBtn.addEventListener("click", async () => {
-                const key = window.prompt("Enter your registered Kish API key:");
+                const key = window.prompt("Enter your API key (default: kish):", "kish");
                 if (!key) return;
                 const _savedScroll = window.scrollY || window.pageYOffset;
                 document.body.style.top = `-${_savedScroll}px`;
