@@ -1,15 +1,31 @@
 const express = require('express');
 const router = express.Router();
 const config = require('../config');
-// ✅ Pointing to the new folder
-const { createQR, removeBg, upscaleImage } = require('../scrapers/tools');
+const multer = require('multer');
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } });
 
-// 1. Create QR
+const {
+    createQR,
+    removeBg,
+    upscaleImage,
+    photoEditor,
+    ocr,
+    toPdf,
+    uploadFile,
+    dnsCheck,
+    httpHeaders,
+    serverCheck,
+    carbon,
+    fancy
+} = require('../scrapers/tools');
+
+// ============================================================
+// 1. Create QR (GET)
+// ============================================================
 router.get('/createqr', async (req, res) => {
     try {
         const { query } = req.query;
         if (!query) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "query parameter is required" });
-
         const result = await createQR(query);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
@@ -17,12 +33,13 @@ router.get('/createqr', async (req, res) => {
     }
 });
 
-// 2. Remove BG
+// ============================================================
+// 2. Remove BG (GET)
+// ============================================================
 router.get('/removebg', async (req, res) => {
     try {
         const { url } = req.query;
         if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
-
         const result = await removeBg(url);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
@@ -30,12 +47,13 @@ router.get('/removebg', async (req, res) => {
     }
 });
 
-// 3. Image Upscaler
+// ============================================================
+// 3. Image Upscaler (GET)
+// ============================================================
 router.get('/imageupscaler', async (req, res) => {
     try {
         const { url, model } = req.query;
         if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
-
         const result = await upscaleImage(url, model);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
@@ -43,15 +61,165 @@ router.get('/imageupscaler', async (req, res) => {
     }
 });
 
-// List all tools
+// ============================================================
+// 4. Photo Editor (GET)
+// ============================================================
+router.get('/photoeditor', async (req, res) => {
+    try {
+        const { url, prompt } = req.query;
+        if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
+        if (!prompt) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "prompt parameter is required" });
+        const result = await photoEditor(url, prompt);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 5. OCR (GET)
+// ============================================================
+router.get('/ocr', async (req, res) => {
+    try {
+        const { url } = req.query;
+        if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
+        const result = await ocr(url);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 6. Create PDF (GET)
+// ============================================================
+router.get('/topdf', async (req, res) => {
+    try {
+        const { query } = req.query;
+        if (!query) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "query parameter is required" });
+        const result = await toPdf(query);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 7. Uploader (POST multipart)
+// ============================================================
+router.post('/upload', upload.single('file'), async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "file is required" });
+        const result = await uploadFile(req.file.buffer, req.file.originalname, req.file.mimetype);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 8. DNS Checker (GET)
+// ============================================================
+router.get('/dns-check', async (req, res) => {
+    try {
+        const { domain } = req.query;
+        if (!domain) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "domain parameter is required" });
+        const result = await dnsCheck(domain);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 9. HTTP Headers (GET)
+// ============================================================
+router.get('/http-headers', async (req, res) => {
+    try {
+        const { url } = req.query;
+        if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
+        const result = await httpHeaders(url);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 10. Server Check (GET)
+// ============================================================
+router.get('/server-check', async (req, res) => {
+    try {
+        const { url } = req.query;
+        if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
+        const result = await serverCheck(url);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 11. Carbon (GET + POST)
+// ============================================================
+router.get('/carbon', async (req, res) => {
+    try {
+        const { code, theme } = req.query;
+        if (!code) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "code parameter is required" });
+        const result = await carbon(code, theme);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+router.post('/carbon', async (req, res) => {
+    try {
+        const { code, theme } = req.body;
+        if (!code) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "code parameter is required" });
+        const result = await carbon(code, theme);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// 12. Fancy (GET)
+// ============================================================
+router.get('/fancy', async (req, res) => {
+    try {
+        const { text } = req.query;
+        if (!text) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "text parameter is required" });
+        const result = await fancy(text);
+        res.json({ status: 200, success: true, creator: config.creator, result });
+    } catch (error) {
+        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    }
+});
+
+// ============================================================
+// LIST ALL TOOLS
+// ============================================================
 router.get('/', (req, res) => {
     res.json({
-        status: 200, success: true, creator: config.creator,
+        status: 200,
+        success: true,
+        creator: config.creator,
         result: {
             endpoints: [
-                { name: 'Create QR', path: '/api/tools/createqr?query=' },
-                { name: 'Remove BG', path: '/api/tools/removebg?url=' },
-                { name: 'Image Upscaler', path: '/api/tools/imageupscaler?url=' }
+                { name: 'Create QR', method: 'GET', path: '/api/tools/createqr?query=' },
+                { name: 'Remove BG', method: 'GET', path: '/api/tools/removebg?url=' },
+                { name: 'Image Upscaler', method: 'GET', path: '/api/tools/imageupscaler?url=' },
+                { name: 'Photo Editor', method: 'GET', path: '/api/tools/photoeditor?url=&prompt=' },
+                { name: 'OCR', method: 'GET', path: '/api/tools/ocr?url=' },
+                { name: 'Create PDF', method: 'GET', path: '/api/tools/topdf?query=' },
+                { name: 'Uploader', method: 'POST', path: '/api/tools/upload (multipart)' },
+                { name: 'DNS Checker', method: 'GET', path: '/api/tools/dns-check?domain=' },
+                { name: 'HTTP Headers', method: 'GET', path: '/api/tools/http-headers?url=' },
+                { name: 'Server Check', method: 'GET', path: '/api/tools/server-check?url=' },
+                { name: 'Carbon', method: 'GET/POST', path: '/api/tools/carbon' },
+                { name: 'Fancy', method: 'GET', path: '/api/tools/fancy?text=' }
             ]
         }
     });
