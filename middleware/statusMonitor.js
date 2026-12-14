@@ -276,7 +276,7 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// YOUTUBE ENDPOINTS (Using real routes for accurate status)
+// YOUTUBE ENDPOINTS
 // ============================================================
 
 statusMonitor.registerEndpoint(
@@ -291,19 +291,80 @@ statusMonitor.registerEndpoint(
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 );
 
-// TOOLS ENDPOINTS
+// ============================================================
+// TOOLS ENDPOINTS (All 12)
+// ============================================================
+
 statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', 'Kish Tech', 'query');
+
 statusMonitor.registerEndpoint(
     'Remove Bg',
     '/api/tools/removebg',
     'https://i.imgur.com/2rB1M5k.jpeg',
     'url'
 );
+
 statusMonitor.registerEndpoint(
     'Image Upscaler',
     '/api/tools/imageupscaler',
     'https://i.imgur.com/2rB1M5k.jpeg',
     'url'
+);
+
+statusMonitor.registerEndpoint(
+    'Photo Editor',
+    '/api/tools/photoeditor',
+    'https://i.imgur.com/2rB1M5k.jpeg',
+    'url'
+);
+
+statusMonitor.registerEndpoint(
+    'OCR',
+    '/api/tools/ocr',
+    'https://i.imgur.com/2rB1M5k.jpeg',
+    'url'
+);
+
+statusMonitor.registerEndpoint(
+    'Create Pdf',
+    '/api/tools/topdf',
+    'Kish Tech',
+    'query'
+);
+
+statusMonitor.registerEndpoint(
+    'Dns Checker',
+    '/api/tools/dns-check',
+    'google.com',
+    'domain'
+);
+
+statusMonitor.registerEndpoint(
+    'Http Headers',
+    '/api/tools/http-headers',
+    'https://api.kishtech.co.ke',
+    'url'
+);
+
+statusMonitor.registerEndpoint(
+    'Server Check',
+    '/api/tools/server-check',
+    'https://api.kishtech.co.ke',
+    'url'
+);
+
+statusMonitor.registerEndpoint(
+    'Carbon',
+    '/api/tools/carbon',
+    'console.log(1)',
+    'code'
+);
+
+statusMonitor.registerEndpoint(
+    'Fancy',
+    '/api/tools/fancy',
+    'Kish Tech',
+    'text'
 );
 
 // ============================================================
@@ -315,17 +376,20 @@ statusMonitor.registerEndpoint(
     '/api/download/tiktok',
     'https://vt.tiktok.com/ZSGrUu6q1/'
 );
+
 statusMonitor.registerEndpoint(
     'Instagram',
     '/api/download/instagram',
     process.env.HEALTH_INSTAGRAM_URL ||
         'https://www.instagram.com/reel/C9bjQfRprHK'
 );
+
 statusMonitor.registerEndpoint(
     'Facebook',
     '/api/download/facebook',
     'https://www.facebook.com/reel/402579285704851?mibextid=rS40aB7S9Ucbxw6v'
 );
+
 statusMonitor.registerEndpoint(
     'Twitter',
     '/api/download/twitter',
@@ -342,18 +406,21 @@ statusMonitor.registerEndpoint(
     'KISH',
     'text'
 );
+
 statusMonitor.registerEndpoint(
     'Dragon Ball',
     '/api/ephoto/text-effect/dragon-ball',
     'KISH',
     'text'
 );
+
 statusMonitor.registerEndpoint(
     'Silver 3D',
     '/api/ephoto/text-effect/silver-3d',
     'KISH',
     'text'
 );
+
 statusMonitor.registerEndpoint(
     'Colorful Neon',
     '/api/ephoto/text-effect/colorful-neon',
@@ -362,18 +429,20 @@ statusMonitor.registerEndpoint(
 );
 
 // ============================================================
-// AI ENDPOINTS (Real Routes - Accurate Status)
+// AI ENDPOINTS
 // ============================================================
 
 statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', 'Hello', 'q');
 statusMonitor.registerEndpoint('Kish GPT-2', '/api/ai/gpt2', 'Hello', 'q');
 statusMonitor.registerEndpoint('Kish GPT-4', '/api/ai/gpt4', 'Hello', 'q');
+
 statusMonitor.registerEndpoint(
     'Kish Vision',
     '/api/ai/vision',
     'https://i.imgur.com/2rB1M5k.jpeg',
     'url'
 );
+
 statusMonitor.registerEndpoint(
     'Kish DarkGo',
     '/api/ai/darkgo',
@@ -382,7 +451,7 @@ statusMonitor.registerEndpoint(
 );
 
 // ============================================================
-// HEALTH CHECK SCHEDULE (Increased to 30 mins to save quota)
+// HEALTH CHECK SCHEDULE
 // ============================================================
 
 const initialCheck = setTimeout(() => {
@@ -395,7 +464,7 @@ if (typeof initialCheck.unref === 'function') {
 
 const healthInterval = setInterval(() => {
     statusMonitor.checkAllEndpoints();
-}, 30 * 60 * 1000); // ✅ Every 30 minutes
+}, 30 * 60 * 1000);
 
 if (typeof healthInterval.unref === 'function') {
     healthInterval.unref();
