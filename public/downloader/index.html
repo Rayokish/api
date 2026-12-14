@@ -1158,7 +1158,7 @@
             inputs.forEach(input => { params[input.id] = input.value; });
 
             params.apikey = apiKeyInput.value.trim();
-            const queryString = new URLSearchParams(params).toString();
+            const queryString = new URLSearchParams({ apikey: apiKeyInput.value.trim(), ...params }).toString();
             endpointUrl.textContent = `${buildApiBase()}/api/download/${currentEndpoint}?${queryString}`;
         }
 
@@ -1174,7 +1174,7 @@
             inputs.forEach(input => { params[input.id] = input.value; });
 
             params.apikey = apiKeyInput.value.trim();
-            const queryString = new URLSearchParams(params).toString();
+            const queryString = new URLSearchParams({ apikey: apiKeyInput.value.trim(), ...params }).toString();
             const url = `${buildApiBase()}/api/download/${currentEndpoint}?${queryString}`;
 
             try {

@@ -464,7 +464,7 @@
                 params[input.id] = input.value;
             });
             params.apikey = apiKeyInput.value.trim();
-            const query = new URLSearchParams(params).toString();
+            const query = new URLSearchParams({ apikey: apiKeyInput.value.trim(), ...params }).toString();
             endpointUrl.textContent = `${window.location.origin}/api/ai/${currentEndpoint}?${query}`;
         }
 
@@ -479,7 +479,7 @@
                 params[input.id] = input.value;
             });
             params.apikey = apiKeyInput.value.trim();
-            const query = new URLSearchParams(params).toString();
+            const query = new URLSearchParams({ apikey: apiKeyInput.value.trim(), ...params }).toString();
             const url = `${window.location.origin}/api/ai/${currentEndpoint}?${query}`;
 
             executeTest.disabled = true;
