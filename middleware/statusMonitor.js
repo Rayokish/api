@@ -231,6 +231,11 @@ statusMonitor.registerEndpoint(
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 );
 
+// TOOLS ENDPOINTS
+statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', 'Kish Tech', 'query');
+statusMonitor.registerEndpoint('Remove Bg', '/api/tools/removebg', 'https://i.imgur.com/2rB1M5k.jpeg', 'url');
+statusMonitor.registerEndpoint('Image Upscaler', '/api/tools/imageupscaler', 'https://i.imgur.com/2rB1M5k.jpeg', 'url');
+
 // ============================================================
 // DOWNLOADER ENDPOINTS
 // ============================================================
