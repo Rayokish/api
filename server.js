@@ -48,6 +48,7 @@ app.use('/api', apiKeyAuth);
 app.use('/api/download', downloaderEndpoints);
 app.use('/api/ephoto', ephotoEndpoints);
 app.use('/api/ai', aiEndpoints);
+app.use('/api/tools', toolsEndpoints); 
 app.use('/api', (req, res) => res.status(404).json({
     status: 404, success: false, creator: config.creator,
     result: { error: `Endpoint ${new URL(req.originalUrl, 'http://localhost').pathname} not found` }
