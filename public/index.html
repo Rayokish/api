@@ -402,7 +402,7 @@
                     <button class="api-key-btn" id="checkApiKeyBtn">CHECK</button>
                 </div>
                 <div class="api-key-display">
-                    <code>kish — 1,500 requests per day (shared key)</code>
+                    <code>kish</code>
                 </div>
             </div>
 
@@ -595,8 +595,7 @@
             const copyApiKeyResponse = document.getElementById("copyApiKeyResponse");
 
             checkApiKeyBtn.addEventListener("click", async () => {
-                const key = window.prompt("Enter your API key (default: kish):", "kish");
-                if (!key) return;
+                const key = "kish";
                 const _savedScroll = window.scrollY || window.pageYOffset;
                 document.body.style.top = `-${_savedScroll}px`;
                 apiKeyModal.classList.add("active");
