@@ -1157,6 +1157,7 @@
             const inputs = dynamicFields.querySelectorAll('.form-control');
             inputs.forEach(input => { params[input.id] = input.value; });
 
+            params.apikey = apiKeyInput.value.trim();
             const queryString = new URLSearchParams(params).toString();
             endpointUrl.textContent = `${buildApiBase()}/api/download/${currentEndpoint}?${queryString}`;
         }
@@ -1172,6 +1173,7 @@
             const inputs = dynamicFields.querySelectorAll('.form-control');
             inputs.forEach(input => { params[input.id] = input.value; });
 
+            params.apikey = apiKeyInput.value.trim();
             const queryString = new URLSearchParams(params).toString();
             const url = `${buildApiBase()}/api/download/${currentEndpoint}?${queryString}`;
 

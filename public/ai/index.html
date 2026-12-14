@@ -463,6 +463,7 @@
             document.querySelectorAll('#dynamicFields .form-control').forEach(input => {
                 params[input.id] = input.value;
             });
+            params.apikey = apiKeyInput.value.trim();
             const query = new URLSearchParams(params).toString();
             endpointUrl.textContent = `${window.location.origin}/api/ai/${currentEndpoint}?${query}`;
         }
@@ -477,6 +478,7 @@
             document.querySelectorAll('#dynamicFields .form-control').forEach(input => {
                 params[input.id] = input.value;
             });
+            params.apikey = apiKeyInput.value.trim();
             const query = new URLSearchParams(params).toString();
             const url = `${window.location.origin}/api/ai/${currentEndpoint}?${query}`;
 
