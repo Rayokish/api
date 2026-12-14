@@ -8,6 +8,8 @@ const apiKeyAuth = require('./apiKeyAuth');
 
 const execFileAsync = promisify(execFile);
 
+const MAX_ERROR_LENGTH = 500;
+
 class StatusMonitor {
     constructor() {
         this.endpoints = new Map();
@@ -49,31 +51,55 @@ class StatusMonitor {
         const binary = '/opt/venv/bin/yt-dlp';
         const start = Date.now();
         try {
-            const { stdout: ytDlpVersion } = await execFileAsync(binary, ['--version'], { timeout: 10000, maxBuffer: 1024 * 1024 });
-            const { stdout: denoVersion } = await execFileAsync('deno', ['--version'], { timeout: 10000, maxBuffer: 1024 * 1024 });
+            const { stdout: ytDlpVersion } = await execFileAsync(
+                binary,
+                ['--version'],
+                { timeout: 10000, maxBuffer: 1024 * 1024 }
+            );
+            const { stdout: denoVersion } = await execFileAsync(
+                'deno',
+                ['--version'],
+                { timeout: 10000, maxBuffer: 1024 * 1024 }
+            );
             const ytDlp = ytDlpVersion.trim();
             const deno = denoVersion.trim().split('\n')[0];
-            if (!ytDlp || !deno) throw new Error('yt-dlp or Deno returned an empty version');
-            return { success: true, responseTime: Date.now() - start, message: `yt-dlp ${ytDlp} | ${deno}` };
+            if (!ytDlp || !deno) {
+                throw new Error('yt-dlp or Deno returned an empty version');
+            }
+            return {
+                success: true,
+                responseTime: Date.now() - start,
+                message: `yt-dlp ${ytDlp} | ${deno}`
+            };
         } catch (error) {
-            return { success: false, responseTime: Date.now() - start, error: error.message || 'YouTube runtime unavailable' };
+            return {
+                success: false,
+                responseTime: Date.now() - start,
+                error: error.message || 'YouTube runtime unavailable'
+            };
         }
     }
 
     isSuccessfulResponse(data) {
         if (!data || typeof data !== 'object') return false;
         const result = data.result;
-        
+
         if (result && typeof result === 'object') {
-            if (result.success === false || result.error || result.status === 'error') return false;
+            if (
+                result.success === false ||
+                result.error ||
+                result.status === 'error'
+            ) {
+                return false;
+            }
         }
-        
+
         if (data.success === true && result) return true;
         if (data.success === true && (data.video_url || data.download_url)) return true;
         if (data.video || data.hd || data.sd) return true;
         if (data.success === true && result && result.image_url) return true;
-        if (data.success === true && result && result.response) return true; 
-        
+        if (data.success === true && result && result.response) return true;
+
         return false;
     }
 
@@ -108,14 +134,17 @@ class StatusMonitor {
         }
 
         const baseURL = this.getBaseURL();
+        const start = Date.now();
+
         try {
-            const start = Date.now();
             const queryParam = endpoint.paramName || 'url';
-            
+
             const response = await axios.get(`${baseURL}${endpoint.path}`, {
                 params: { [queryParam]: endpoint.testUrl },
-                headers: { 'X-Kish-Internal-Probe': apiKeyAuth.INTERNAL_PROBE_SECRET },
-                timeout: 30000 
+                headers: {
+                    'X-Kish-Internal-Probe': apiKeyAuth.INTERNAL_PROBE_SECRET
+                },
+                timeout: 30000
             });
 
             const responseTime = Date.now() - start;
@@ -124,21 +153,52 @@ class StatusMonitor {
             endpoint.lastCheck = new Date();
 
             if (!this.isSuccessfulResponse(data)) {
-                endpoint.status = 'offline'; 
-                endpoint.error = data?.result?.error || data?.result?.message || data?.error || data?.message || 'Invalid response';
+                endpoint.status = 'offline';
+                endpoint.error =
+                    data?.result?.error ||
+                    data?.result?.message ||
+                    data?.error ||
+                    data?.message ||
+                    'Invalid response';
                 return false;
             }
 
             endpoint.status = 'online';
             endpoint.error = null;
             return true;
-
         } catch (error) {
             endpoint.lastCheck = new Date();
-            endpoint.responseTime = null;
+            endpoint.responseTime = Date.now() - start;
             endpoint.status = 'offline';
-            endpoint.error = error.message || 'Connection failed';
+
+            const rawError =
+                error.response?.data?.error ||
+                error.response?.data?.message ||
+                StatusMonitor.safeStringify(error.response?.data) ||
+                error.message ||
+                'Connection failed';
+
+            endpoint.error =
+                typeof rawError === 'string' && rawError.length > MAX_ERROR_LENGTH
+                    ? rawError.slice(0, MAX_ERROR_LENGTH) + '…'
+                    : String(rawError);
+
+            console.error(`[Health] ${name} failed:`, {
+                status: error.response?.status,
+                response: error.response?.data,
+                message: error.message
+            });
+
             return false;
+        }
+    }
+
+    static safeStringify(value) {
+        if (value === undefined || value === null) return null;
+        try {
+            return JSON.stringify(value);
+        } catch {
+            return '[unserializable]';
         }
     }
 
@@ -176,7 +236,6 @@ class StatusMonitor {
             console.log(`[Health] Complete: ${onlineCount}/${totalEndpoints} verified`);
             console.log(`[Health] Online: ${onlineCount} | Offline: ${offlineCount}`);
             console.log(`[Health] Overall status: ${this.overallStatus}`);
-
         } catch (error) {
             console.error('[Health] Monitor error:', error.message);
             this.overallStatus = 'degraded';
@@ -192,7 +251,8 @@ class StatusMonitor {
             endpoints[name] = {
                 status: data.status,
                 lastCheck: data.lastCheck,
-                responseTime: data.responseTime !== null ? `${data.responseTime}ms` : null,
+                responseTime:
+                    data.responseTime !== null ? `${data.responseTime}ms` : null,
                 error: data.error
             };
         }
@@ -220,39 +280,86 @@ const statusMonitor = new StatusMonitor();
 // ============================================================
 
 statusMonitor.registerEndpoint(
-    'YouTube MP3', 
-    '/api/download/ytmp3', 
+    'YouTube MP3',
+    '/api/download/ytmp3',
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 );
 
 statusMonitor.registerEndpoint(
-    'YouTube MP4', 
-    '/api/download/ytmp4', 
+    'YouTube MP4',
+    '/api/download/ytmp4',
     'https://www.youtube.com/watch?v=dQw4w9WgXcQ'
 );
 
 // TOOLS ENDPOINTS
 statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', 'Kish Tech', 'query');
-statusMonitor.registerEndpoint('Remove Bg', '/api/tools/removebg', 'https://i.imgur.com/2rB1M5k.jpeg', 'url');
-statusMonitor.registerEndpoint('Image Upscaler', '/api/tools/imageupscaler', 'https://i.imgur.com/2rB1M5k.jpeg', 'url');
+statusMonitor.registerEndpoint(
+    'Remove Bg',
+    '/api/tools/removebg',
+    'https://i.imgur.com/2rB1M5k.jpeg',
+    'url'
+);
+statusMonitor.registerEndpoint(
+    'Image Upscaler',
+    '/api/tools/imageupscaler',
+    'https://i.imgur.com/2rB1M5k.jpeg',
+    'url'
+);
 
 // ============================================================
 // DOWNLOADER ENDPOINTS
 // ============================================================
 
-statusMonitor.registerEndpoint('TikTok', '/api/download/tiktok', 'https://vt.tiktok.com/ZSGrUu6q1/');
-statusMonitor.registerEndpoint('Instagram', '/api/download/instagram', process.env.HEALTH_INSTAGRAM_URL || 'https://www.instagram.com/reel/C9bjQfRprHK');
-statusMonitor.registerEndpoint('Facebook', '/api/download/facebook', 'https://www.facebook.com/reel/402579285704851?mibextid=rS40aB7S9Ucbxw6v');
-statusMonitor.registerEndpoint('Twitter', '/api/download/twitter', 'https://x.com/premierleague/status/2028994086254842054?s=20');
+statusMonitor.registerEndpoint(
+    'TikTok',
+    '/api/download/tiktok',
+    'https://vt.tiktok.com/ZSGrUu6q1/'
+);
+statusMonitor.registerEndpoint(
+    'Instagram',
+    '/api/download/instagram',
+    process.env.HEALTH_INSTAGRAM_URL ||
+        'https://www.instagram.com/reel/C9bjQfRprHK'
+);
+statusMonitor.registerEndpoint(
+    'Facebook',
+    '/api/download/facebook',
+    'https://www.facebook.com/reel/402579285704851?mibextid=rS40aB7S9Ucbxw6v'
+);
+statusMonitor.registerEndpoint(
+    'Twitter',
+    '/api/download/twitter',
+    'https://x.com/premierleague/status/2028994086254842054?s=20'
+);
 
 // ============================================================
 // EPHOTO360 ENDPOINTS
 // ============================================================
 
-statusMonitor.registerEndpoint('3D Comic', '/api/ephoto/text-effect/comic-3d', 'KISH', 'text');
-statusMonitor.registerEndpoint('Dragon Ball', '/api/ephoto/text-effect/dragon-ball', 'KISH', 'text');
-statusMonitor.registerEndpoint('Silver 3D', '/api/ephoto/text-effect/silver-3d', 'KISH', 'text');
-statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorful-neon', 'KISH', 'text');
+statusMonitor.registerEndpoint(
+    '3D Comic',
+    '/api/ephoto/text-effect/comic-3d',
+    'KISH',
+    'text'
+);
+statusMonitor.registerEndpoint(
+    'Dragon Ball',
+    '/api/ephoto/text-effect/dragon-ball',
+    'KISH',
+    'text'
+);
+statusMonitor.registerEndpoint(
+    'Silver 3D',
+    '/api/ephoto/text-effect/silver-3d',
+    'KISH',
+    'text'
+);
+statusMonitor.registerEndpoint(
+    'Colorful Neon',
+    '/api/ephoto/text-effect/colorful-neon',
+    'KISH',
+    'text'
+);
 
 // ============================================================
 // AI ENDPOINTS (Real Routes - Accurate Status)
@@ -261,8 +368,18 @@ statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorfu
 statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', 'Hello', 'q');
 statusMonitor.registerEndpoint('Kish GPT-2', '/api/ai/gpt2', 'Hello', 'q');
 statusMonitor.registerEndpoint('Kish GPT-4', '/api/ai/gpt4', 'Hello', 'q');
-statusMonitor.registerEndpoint('Kish Vision', '/api/ai/vision', 'https://i.imgur.com/2rB1M5k.jpeg', 'url');
-statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/darkgo', 'What is the capital of France', 'q');
+statusMonitor.registerEndpoint(
+    'Kish Vision',
+    '/api/ai/vision',
+    'https://i.imgur.com/2rB1M5k.jpeg',
+    'url'
+);
+statusMonitor.registerEndpoint(
+    'Kish DarkGo',
+    '/api/ai/darkgo',
+    'What is the capital of France',
+    'q'
+);
 
 // ============================================================
 // HEALTH CHECK SCHEDULE (Increased to 30 mins to save quota)
