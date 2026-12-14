@@ -39,7 +39,7 @@ for (const page of ['downloader', 'ephoto', 'ai', 'docs']) {
     app.get(`/${page}`, (req, res) => res.sendFile(path.join(__dirname, 'public', page, 'index.html')));
 }
 
-const { statusEndpoints, downloaderEndpoints, ephotoEndpoints, aiEndpoints } = require('./routes');
+const { statusEndpoints, downloaderEndpoints, ephotoEndpoints, aiEndpoints, toolsEndpoints } = require('./routes');
 app.use('/', statusEndpoints);
 app.use('/admin', adminEndpoints);
 // This boundary protects current and any future /api routes. Only explicit public

@@ -82,7 +82,8 @@ test('all discovered API route groups require authentication and docs stay publi
     '/api/ephoto/text-effect/comic-3d', '/api/ephoto/text-effect/dragon-ball',
     '/api/ephoto/text-effect/silver-3d', '/api/ephoto/text-effect/colorful-neon',
     '/api/ephoto/text-effects',
-    '/api/ai/gpt', '/api/ai/gpt2', '/api/ai/gpt4', '/api/ai/vision', '/api/ai/darkgo'
+    '/api/ai/gpt', '/api/ai/gpt2', '/api/ai/gpt4', '/api/ai/vision', '/api/ai/darkgo',
+    '/api/tools/imageupscaler'
   ];
   for (const path of paths) assert.equal((await request(path)).status, 401, `${path} must require a key`);
   assert.ok((await fetch(`${base}/docs`)).status < 400);
