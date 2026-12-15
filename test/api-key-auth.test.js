@@ -221,7 +221,8 @@ test('status contract retains dashboard fields and reports exact health states',
   assert.deepEqual(unmonitoredApiRoutes, [], 'Every API route should have an operational health entry');
   for (const endpoint of statusMonitor.endpoints.values()) {
     assert.ok(registeredRoutes.has(endpoint.path), `Expected monitored route ${endpoint.path} to be registered`);
-    assert.equal(endpoint.responseTime, null, 'Passive checks must not report a synthetic endpoint response time');
+    if (!endpoint.lastObservedAt) assert.equal(endpoint.responseTime, null, 'Passive checks must not report a synthetic endpoint response time');
+    else assert.ok(Number.isFinite(endpoint.responseTime), 'Observed endpoint timings must be numeric');
     assert.ok(Number.isFinite(endpoint.checkDurationMs));
   }
   const status = await request('/status');
@@ -270,6 +271,49 @@ test('monitor reports DEGRADED when all endpoints are offline', async () => {
   monitor.registerEndpoint('offline', '/api/mock-offline');
   await monitor.checkAllEndpoints();
   assert.equal(monitor.getStatus().endpoints.offline.status, 'OFFLINE');
+  assert.equal(monitor.getStatus().overall, 'DEGRADED');
+});
+
+test('a successful observed Dragon Ball response marks the endpoint Active without a probe call', async () => {
+  const express = require('express');
+  const mockApp = express();
+  mockApp.get('/api/ephoto/text-effect/dragon-ball', (req, res) => res.json({ ok: true }));
+  mockApp.locals.initialized = true;
+  const monitor = new StatusMonitor();
+  monitor.setApp(mockApp);
+  monitor.registerEndpoint('Dragon Ball', '/api/ephoto/text-effect/dragon-ball');
+  await monitor.checkAllEndpoints();
+  assert.equal(monitor.getStatus().endpoints['Dragon Ball'].status, 'OFFLINE');
+
+  const observer = require('../middleware/healthObserver').createHealthObserver(monitor);
+  const req = { originalUrl: '/api/ephoto/text-effect/dragon-ball?text=KISH' };
+  const res = {
+    statusCode: 200,
+    json(body) { this.body = body; return this; }
+  };
+  observer(req, res, () => {});
+  res.json({
+    status: 200,
+    success: true,
+    creator: 'Kish',
+    result: {
+      effect: 'Dragon Ball Style',
+      text: 'KISH',
+      image_url: 'https://en.ephoto360.com/uploads/worigin/2023/06/30/create-dragon-ball-style-text-effects-online-_c9c4b.jpg'
+    }
+  });
+
+  await monitor.checkAllEndpoints();
+  assert.equal(monitor.getStatus().endpoints['Dragon Ball'].status, 'ACTIVE');
+  assert.ok(Number.isFinite(Number(monitor.getStatus().endpoints['Dragon Ball'].responseTime.replace('ms', ''))));
+
+  res.statusCode = 400;
+  res.json({ status: 400, success: false, result: { error: 'text parameter is required' } });
+  assert.equal(monitor.getStatus().endpoints['Dragon Ball'].status, 'ACTIVE', 'Invalid user input must not mark the provider offline');
+
+  res.statusCode = 500;
+  res.json({ status: 500, success: false, result: { error: 'provider failure' } });
+  assert.equal(monitor.getStatus().endpoints['Dragon Ball'].status, 'OFFLINE');
   assert.equal(monitor.getStatus().overall, 'DEGRADED');
 });
 

@@ -9,6 +9,7 @@ const config = require('./config');
 const requestCounter = require('./middleware/requestCounter');
 const apiKeyAuth = require('./middleware/apiKeyAuth');
 const statusMonitor = require('./middleware/statusMonitor');
+const healthObserver = require('./middleware/healthObserver');
 const runtimeStats = require('./services/runtimeStats');
 const adminEndpoints = require('./routes/admin');
 
@@ -47,6 +48,7 @@ app.use('/admin', adminEndpoints);
 // This boundary protects current and any future /api routes. Only explicit public
 // API health checks are allowed by middleware/apiKeyAuth's allowlist.
 app.use('/api', apiKeyAuth);
+app.use('/api', healthObserver);
 app.use('/api/download', downloaderEndpoints);
 app.use('/api/ephoto', ephotoEndpoints);
 app.use('/api/ai', aiEndpoints);

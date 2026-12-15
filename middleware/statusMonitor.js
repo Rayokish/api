@@ -1,6 +1,7 @@
 'use strict';
 
 const runtimeHealth = require('../services/runtimeHealth');
+const OBSERVATION_TTL_MS = Math.max(10000, Number(process.env.HEALTH_OBSERVATION_TTL_MS) || 300000);
 
 function normalizePath(value) {
   const joined = `/${String(value || '').split('/').filter(Boolean).join('/')}`;
@@ -43,6 +44,7 @@ class StatusMonitor {
       status: 'OFFLINE',
       lastCheck: null,
       responseTime: null,
+      lastObservedAt: null,
       checkDurationMs: null,
       error: 'Health check has not completed'
     });
@@ -65,6 +67,22 @@ class StatusMonitor {
     else this.overallStatus = 'ACTIVE';
   }
 
+  recordOutcome(routePath, httpStatus, body, responseTime) {
+    const endpoint = [...this.endpoints.values()].find(item => normalizePath(item.path) === normalizePath(routePath));
+    if (!endpoint) return false;
+    if (httpStatus >= 400 && httpStatus < 500) return false;
+    const explicitFailure = body?.success === false || Boolean(body?.error || body?.result?.error);
+    const succeeded = httpStatus >= 200 && httpStatus < 300 && !explicitFailure;
+    if (!succeeded && httpStatus < 500 && !explicitFailure) return false;
+    endpoint.status = succeeded ? 'ACTIVE' : 'OFFLINE';
+    endpoint.lastCheck = new Date().toISOString();
+    endpoint.lastObservedAt = Date.now();
+    endpoint.responseTime = Math.max(0, Number(responseTime) || 0);
+    endpoint.error = succeeded ? null : (body?.error || body?.result?.error || `Endpoint returned HTTP ${httpStatus}`);
+    this.updateOverallStatus();
+    return true;
+  }
+
   async checkAllEndpoints() {
     if (this.isChecking) return false;
     this.isChecking = true;
@@ -78,6 +96,10 @@ class StatusMonitor {
 
       for (const endpoint of this.endpoints.values()) {
         const endpointStarted = Date.now();
+        if (endpoint.lastObservedAt && Date.now() - endpoint.lastObservedAt < OBSERVATION_TTL_MS) {
+          endpoint.checkDurationMs = Date.now() - endpointStarted;
+          continue;
+        }
         const routeExists = registered.has(normalizePath(endpoint.path));
         const unavailableRuntime = endpoint.requiredRuntimes.find(runtime => runtimeResults[runtime]?.status !== 'ACTIVE');
         const missingConfig = endpoint.requiredConfig.find(key => !String(process.env[key] || '').trim());
@@ -142,6 +164,7 @@ class StatusMonitor {
         status: item.status,
         lastCheck: item.lastCheck,
         responseTime: item.responseTime == null ? null : `${item.responseTime}ms`,
+        lastObservedAt: item.lastObservedAt ? new Date(item.lastObservedAt).toISOString() : null,
         checkDurationMs: item.checkDurationMs,
         error: item.error,
         registered: item.registered ?? null,
