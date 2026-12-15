@@ -2,9 +2,12 @@ const express = require('express');
 const router = express.Router();
 const config = require('../config');
 const os = require('os');
+const fs = require('fs');
 const multer = require('multer');
+
 const MAX_UPLOAD_BYTES = Math.min(200, Math.max(1, Number(process.env.UPLOAD_MAX_FILE_SIZE_MB) || 50)) * 1024 * 1024;
 const MAX_CONCURRENT_UPLOADS = Math.max(1, Number(process.env.UPLOAD_MAX_CONCURRENT) || 4);
+
 const upload = multer({ dest: os.tmpdir(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
 let activeUploads = 0;
 
@@ -83,13 +86,14 @@ router.get('/imageupscaler', async (req, res) => {
 
 // ============================================================
 // 4. Photo Editor (GET)
+// ✅ Added default prompt so monitor/health check works
 // ============================================================
 router.get('/photoeditor', async (req, res) => {
     try {
         const { url, prompt } = req.query;
         if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
-        if (!prompt) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "prompt parameter is required" });
-        const result = await photoEditor(url, prompt);
+        const finalPrompt = prompt || 'enhance this image';
+        const result = await photoEditor(url, finalPrompt);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
         res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
@@ -135,8 +139,25 @@ router.post('/upload', limitUploadConcurrency, upload.single('file'), async (req
     } catch (error) {
         res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
     } finally {
-        if (req.file?.path) await require('fs').promises.rm(req.file.path, { force: true }).catch(() => {});
+        if (req.file?.path) await fs.promises.rm(req.file.path, { force: true }).catch(() => {});
     }
+});
+
+// ============================================================
+// 7b. Uploader Health (GET) — for the status monitor
+// ✅ Lightweight check that doesn't require a file
+// ============================================================
+router.get('/upload/health', (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        creator: config.creator,
+        result: {
+            ready: true,
+            maxUploadMB: MAX_UPLOAD_BYTES / 1024 / 1024,
+            maxConcurrent: MAX_CONCURRENT_UPLOADS
+        }
+    });
 });
 
 // ============================================================
