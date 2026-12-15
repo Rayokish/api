@@ -1,227 +1,363 @@
 'use strict';
 
+const axios = require('axios');
+const config = require('../config');
 const runtimeHealth = require('../services/runtimeHealth');
-const OBSERVATION_TTL_MS = Math.max(10000, Number(process.env.HEALTH_OBSERVATION_TTL_MS) || 300000);
 
-function normalizePath(value) {
-  const joined = `/${String(value || '').split('/').filter(Boolean).join('/')}`;
-  return joined === '/' ? '/' : joined.replace(/\/$/, '');
-}
-
-function collectRoutes(app) {
-  const routes = new Set();
-  function walk(stack, prefix = '') {
-    for (const layer of stack || []) {
-      if (layer.route) {
-        const paths = Array.isArray(layer.route.path) ? layer.route.path : [layer.route.path];
-        for (const routePath of paths) routes.add(normalizePath(`${prefix}/${routePath}`));
-      } else if (layer.handle?.stack) {
-        walk(layer.handle.stack, normalizePath(`${prefix}/${layer.rawPath || ''}`));
-      }
-    }
-  }
-  walk(app?.router?.stack || app?._router?.stack || []);
-  return routes;
-}
+const CHECK_INTERVAL_MS = Math.max(30000, Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 5 * 60 * 1000);
+const REQUEST_TIMEOUT_MS = 60000;
 
 class StatusMonitor {
-  constructor() {
-    this.endpoints = new Map();
-    this.overallStatus = 'OFFLINE';
-    this.lastCheck = null;
-    this.isChecking = false;
-    this.app = null;
-    this.interval = null;
-    this.runtimes = {};
-  }
-
-  registerEndpoint(name, routePath, options = {}) {
-    this.endpoints.set(name, {
-      path: routePath,
-      requiredRuntimes: options.requiredRuntimes || [],
-      requiredConfig: options.requiredConfig || [],
-      local: options.local === true,
-      status: 'OFFLINE',
-      lastCheck: null,
-      responseTime: null,
-      lastObservedAt: null,
-      checkDurationMs: null,
-      error: 'Health check has not completed'
-    });
-  }
-
-  setApp(app) {
-    this.app = app;
-    this.updateOverallStatus();
-  }
-
-  updateOverallStatus() {
-    if (this.app?.locals?.initialized !== true) {
-      this.overallStatus = 'OFFLINE';
-      return;
+    constructor() {
+        this.endpoints = new Map();
+        this.overallStatus = 'OFFLINE';
+        this.lastCheck = null;
+        this.isChecking = false;
+        this.app = null;
+        this.interval = null;
+        this.runtimes = {};
     }
-    const endpoints = [...this.endpoints.values()];
-    const activeCount = endpoints.filter(endpoint => endpoint.status === 'ACTIVE').length;
-    if (activeCount === 0) this.overallStatus = 'DEGRADED';
-    else if (activeCount < endpoints.length) this.overallStatus = 'PARTIAL';
-    else this.overallStatus = 'ACTIVE';
-  }
 
-  recordOutcome(routePath, httpStatus, body, responseTime) {
-    const endpoint = [...this.endpoints.values()].find(item => normalizePath(item.path) === normalizePath(routePath));
-    if (!endpoint) return false;
-    if (httpStatus >= 400 && httpStatus < 500) return false;
-    const explicitFailure = body?.success === false || Boolean(body?.error || body?.result?.error);
-    const succeeded = httpStatus >= 200 && httpStatus < 300 && !explicitFailure;
-    if (!succeeded && httpStatus < 500 && !explicitFailure) return false;
-    endpoint.status = succeeded ? 'ACTIVE' : 'OFFLINE';
-    endpoint.lastCheck = new Date().toISOString();
-    endpoint.lastObservedAt = Date.now();
-    endpoint.responseTime = Math.max(0, Number(responseTime) || 0);
-    endpoint.error = succeeded ? null : (body?.error || body?.result?.error || `Endpoint returned HTTP ${httpStatus}`);
-    this.updateOverallStatus();
-    return true;
-  }
+    registerEndpoint(name, routePath, options = {}) {
+        this.endpoints.set(name, {
+            path: routePath,
+            testUrl: options.testUrl || null,
+            paramName: options.paramName || 'url',
+            requiredRuntimes: options.requiredRuntimes || [],
+            requiredConfig: options.requiredConfig || [],
+            configOnly: options.configOnly || false,
+            status: 'OFFLINE',
+            lastCheck: null,
+            responseTime: null,
+            error: 'Health check has not completed'
+        });
+    }
 
-  async checkAllEndpoints() {
-    if (this.isChecking) return false;
-    this.isChecking = true;
-    const started = Date.now();
-    try {
-      const runtimeNames = [...new Set([...this.endpoints.values()].flatMap(item => item.requiredRuntimes))];
-      const runtimeResults = await runtimeHealth.checkRuntimes(runtimeNames);
-      this.runtimes = runtimeResults;
-      const registered = collectRoutes(this.app);
-      const checkedAt = new Date().toISOString();
+    setApp(app) {
+        this.app = app;
+    }
 
-      for (const endpoint of this.endpoints.values()) {
-        const endpointStarted = Date.now();
-        if (endpoint.lastObservedAt && Date.now() - endpoint.lastObservedAt < OBSERVATION_TTL_MS) {
-          endpoint.checkDurationMs = Date.now() - endpointStarted;
-          continue;
+    getBaseURL() {
+        const port = process.env.PORT || config.port || 3000;
+        return `http://127.0.0.1:${port}`;
+    }
+
+    isSuccessfulResponse(data) {
+        if (!data || typeof data !== 'object') return false;
+        const result = data.result;
+
+        if (result && typeof result === 'object') {
+            if (result.success === false || result.error || result.status === 'error') return false;
         }
-        const routeExists = registered.has(normalizePath(endpoint.path));
-        const unavailableRuntime = endpoint.requiredRuntimes.find(runtime => runtimeResults[runtime]?.status !== 'ACTIVE');
-        const missingConfig = endpoint.requiredConfig.find(key => !String(process.env[key] || '').trim());
-        endpoint.lastCheck = checkedAt;
-        endpoint.responseTime = null;
-        endpoint.registered = routeExists;
-        endpoint.dependencies = Object.fromEntries(endpoint.requiredRuntimes.map(key => [key, runtimeResults[key]]));
 
-        if (!routeExists) {
-          endpoint.status = 'OFFLINE';
-          endpoint.error = 'Endpoint handler is not registered';
-        } else if (unavailableRuntime) {
-          endpoint.status = 'OFFLINE';
-          endpoint.error = runtimeResults[unavailableRuntime]?.error || `${unavailableRuntime} is unavailable`;
-        } else if (missingConfig) {
-          endpoint.status = 'OFFLINE';
-          endpoint.error = `Required configuration ${missingConfig} is missing`;
-        } else if (endpoint.local) {
-          endpoint.status = 'ACTIVE';
-          endpoint.error = null;
-        } else {
-          endpoint.status = 'OFFLINE';
-          endpoint.error = 'Provider availability could not be confirmed by a safe independent check';
+        if (data.success === true && result) return true;
+        if (data.success === true && (data.video_url || data.download_url)) return true;
+        if (data.video || data.hd || data.sd) return true;
+        if (data.success === true && result && result.image_url) return true;
+        if (data.success === true && result && result.response) return true;
+        if (data.success === true && result && result.text) return true;
+        if (data.success === true && result && result.pdf_url) return true;
+        if (data.success === true && result && result.styles) return true;
+        if (data.success === true && result && result.url) return true;
+        if (data.success === true && result && result.online !== undefined) return true;
+
+        return false;
+    }
+
+    async checkEndpoint(name, endpoint) {
+        const baseURL = this.getBaseURL();
+        const startedAt = Date.now();
+
+        try {
+            if (!endpoint.testUrl) {
+                endpoint.status = 'OFFLINE';
+                endpoint.error = 'No test URL configured';
+                endpoint.lastCheck = new Date();
+                return false;
+            }
+
+            const query = { [endpoint.paramName]: endpoint.testUrl };
+            const response = await axios.get(`${baseURL}${endpoint.path}`, {
+                params: query,
+                timeout: REQUEST_TIMEOUT_MS,
+                validateStatus: () => true
+            });
+
+            endpoint.lastCheck = new Date();
+            endpoint.responseTime = Date.now() - startedAt;
+
+            const data = response.data;
+
+            if (response.status >= 200 && response.status < 300 && this.isSuccessfulResponse(data)) {
+                endpoint.status = 'ACTIVE';
+                endpoint.error = null;
+                return true;
+            }
+
+            endpoint.status = 'OFFLINE';
+            endpoint.error =
+                data?.result?.error ||
+                data?.result?.message ||
+                data?.error ||
+                data?.message ||
+                `Endpoint returned HTTP ${response.status}`;
+            return false;
+
+        } catch (error) {
+            endpoint.lastCheck = new Date();
+            endpoint.responseTime = Date.now() - startedAt;
+            endpoint.status = 'OFFLINE';
+            endpoint.error =
+                error.response?.data?.error ||
+                error.response?.data?.message ||
+                error.message ||
+                'Request failed';
+            return false;
         }
-        endpoint.checkDurationMs = Date.now() - endpointStarted;
-      }
-
-      this.updateOverallStatus();
-      this.lastCheck = checkedAt;
-      this.lastCheckDurationMs = Date.now() - started;
-      this.lastCheckError = null;
-      return true;
-    } catch (error) {
-      this.updateOverallStatus();
-      this.lastCheck = new Date().toISOString();
-      this.lastCheckError = error.message;
-      console.error('[Health] Metadata check failed:', error.message);
-      return false;
-    } finally {
-      this.isChecking = false;
     }
-  }
 
-  start(app = this.app) {
-    if (app) this.app = app;
-    if (this.interval) return;
-    this.checkAllEndpoints().catch(() => {});
-    const intervalMs = Math.max(10000, Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 30000);
-    this.interval = setInterval(() => { this.checkAllEndpoints().catch(() => {}); }, intervalMs);
-    this.interval.unref?.();
-  }
+    async checkAllEndpoints() {
+        if (this.isChecking) return false;
+        this.isChecking = true;
 
-  stop() {
-    if (this.interval) clearInterval(this.interval);
-    this.interval = null;
-  }
+        try {
+            const runtimeNames = [...new Set([...this.endpoints.values()].flatMap(e => e.requiredRuntimes))];
+            this.runtimes = await runtimeHealth.checkRuntimes(runtimeNames);
 
-  getStatus() {
-    const endpoints = {};
-    for (const [name, item] of this.endpoints) {
-      endpoints[name] = {
-        status: item.status,
-        lastCheck: item.lastCheck,
-        responseTime: item.responseTime == null ? null : `${item.responseTime}ms`,
-        lastObservedAt: item.lastObservedAt ? new Date(item.lastObservedAt).toISOString() : null,
-        checkDurationMs: item.checkDurationMs,
-        error: item.error,
-        registered: item.registered ?? null,
-        dependencies: item.dependencies || {}
-      };
+            const checks = [];
+            for (const [name, endpoint] of this.endpoints) {
+                checks.push((async () => {
+                    // 1. Check runtimes
+                    const missingRuntime = endpoint.requiredRuntimes.find(
+                        r => this.runtimes[r]?.status !== 'ACTIVE'
+                    );
+                    if (missingRuntime) {
+                        endpoint.status = 'OFFLINE';
+                        endpoint.error = this.runtimes[missingRuntime]?.error || `${missingRuntime} unavailable`;
+                        endpoint.lastCheck = new Date();
+                        return false;
+                    }
+
+                    // 2. Check required config (env vars)
+                    const missingConfig = endpoint.requiredConfig.find(
+                        key => !String(process.env[key] || '').trim()
+                    );
+                    if (missingConfig) {
+                        endpoint.status = 'OFFLINE';
+                        endpoint.error = `Missing config: ${missingConfig}`;
+                        endpoint.lastCheck = new Date();
+                        return false;
+                    }
+
+                    // 3. Config-only endpoints → mark active without real call
+                    if (endpoint.configOnly) {
+                        endpoint.status = 'ACTIVE';
+                        endpoint.error = null;
+                        endpoint.lastCheck = new Date();
+                        endpoint.responseTime = 0;
+                        return true;
+                    }
+
+                    // 4. Real HTTP check
+                    return this.checkEndpoint(name, endpoint);
+                })());
+            }
+
+            const results = await Promise.all(checks);
+            const activeCount = results.filter(Boolean).length;
+            const total = this.endpoints.size;
+
+            if (activeCount === 0) this.overallStatus = 'OFFLINE';
+            else if (activeCount < total) this.overallStatus = 'PARTIAL';
+            else this.overallStatus = 'ACTIVE';
+
+            this.lastCheck = new Date();
+            console.log(`[Health] ${activeCount}/${total} active — ${this.overallStatus}`);
+            return true;
+
+        } catch (error) {
+            this.overallStatus = 'OFFLINE';
+            this.lastCheck = new Date();
+            console.error('[Health] Monitor error:', error.message);
+            return false;
+        } finally {
+            this.isChecking = false;
+        }
     }
-    const endpointSummary = {
-      total: Object.keys(endpoints).length,
-      active: Object.values(endpoints).filter(endpoint => endpoint.status === 'ACTIVE').length,
-      offline: Object.values(endpoints).filter(endpoint => endpoint.status === 'OFFLINE').length
-    };
-    return {
-      overall: this.overallStatus,
-      endpointSummary,
-      lastCheck: this.lastCheck,
-      lastCheckDurationMs: this.lastCheckDurationMs ?? null,
-      uptime: process.uptime(),
-      runtimes: this.runtimes,
-      endpoints
-    };
-  }
 
-  isActive() { return this.overallStatus === 'ACTIVE'; }
+    start() {
+        if (this.interval) return;
+        this.checkAllEndpoints().catch(() => {});
+        this.interval = setInterval(() => {
+            this.checkAllEndpoints().catch(() => {});
+        }, CHECK_INTERVAL_MS);
+        this.interval.unref?.();
+    }
+
+    stop() {
+        if (this.interval) clearInterval(this.interval);
+        this.interval = null;
+    }
+
+    getStatus() {
+        const endpoints = {};
+        for (const [name, item] of this.endpoints) {
+            endpoints[name] = {
+                status: item.status,
+                lastCheck: item.lastCheck,
+                responseTime: item.responseTime !== null ? `${item.responseTime}ms` : null,
+                error: item.error
+            };
+        }
+        return {
+            overall: this.overallStatus,
+            lastCheck: this.lastCheck,
+            uptime: process.uptime(),
+            runtimes: this.runtimes,
+            endpoints
+        };
+    }
+
+    isActive() {
+        return this.overallStatus === 'ACTIVE';
+    }
 }
 
 const statusMonitor = new StatusMonitor();
-statusMonitor.registerEndpoint('YouTube MP3', '/api/download/ytmp3', { requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg'] });
-statusMonitor.registerEndpoint('YouTube MP4', '/api/download/ytmp4', { requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg'] });
-statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', { local: true });
-statusMonitor.registerEndpoint('Remove Bg', '/api/tools/removebg');
-statusMonitor.registerEndpoint('Image Upscaler', '/api/tools/imageupscaler');
-statusMonitor.registerEndpoint('Photo Editor', '/api/tools/photoeditor');
-statusMonitor.registerEndpoint('OCR', '/api/tools/ocr');
-statusMonitor.registerEndpoint('Create PDF', '/api/tools/topdf');
-statusMonitor.registerEndpoint('DNS Checker', '/api/tools/dns-check');
-statusMonitor.registerEndpoint('HTTP Headers', '/api/tools/http-headers');
-statusMonitor.registerEndpoint('Server Check', '/api/tools/server-check');
-statusMonitor.registerEndpoint('Carbon', '/api/tools/carbon');
-statusMonitor.registerEndpoint('Fancy', '/api/tools/fancy');
-statusMonitor.registerEndpoint('Tools Index', '/api/tools', { local: true });
-statusMonitor.registerEndpoint('Upload', '/api/tools/upload');
-statusMonitor.registerEndpoint('Ephoto Effects Index', '/api/ephoto/text-effects', { local: true });
-statusMonitor.registerEndpoint('AI Health', '/api/ai/health', { local: true });
-statusMonitor.registerEndpoint('TikTok', '/api/download/tiktok');
-statusMonitor.registerEndpoint('Instagram', '/api/download/instagram', { requiredRuntimes: ['yt-dlp', 'python'] });
-statusMonitor.registerEndpoint('Facebook', '/api/download/facebook', { requiredRuntimes: ['yt-dlp', 'python'] });
-statusMonitor.registerEndpoint('Twitter', '/api/download/twitter');
-statusMonitor.registerEndpoint('3D Comic', '/api/ephoto/text-effect/comic-3d');
-statusMonitor.registerEndpoint('Dragon Ball', '/api/ephoto/text-effect/dragon-ball');
-statusMonitor.registerEndpoint('Silver 3D', '/api/ephoto/text-effect/silver-3d');
-statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorful-neon');
-statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', { requiredConfig: ['GEMINI_API_KEY'] });
-statusMonitor.registerEndpoint('Kish GPT-2', '/api/ai/gpt2');
-statusMonitor.registerEndpoint('Kish GPT-4', '/api/ai/gpt4');
-statusMonitor.registerEndpoint('Kish Vision', '/api/ai/vision');
-statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/darkgo');
+
+// ============================================================
+// DOWNLOADER
+// ============================================================
+statusMonitor.registerEndpoint('YouTube MP3', '/api/download/ytmp3', {
+    testUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg']
+});
+
+statusMonitor.registerEndpoint('YouTube MP4', '/api/download/ytmp4', {
+    testUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg']
+});
+
+statusMonitor.registerEndpoint('TikTok', '/api/download/tiktok', {
+    testUrl: 'https://vt.tiktok.com/ZSGrUu6q1/'
+});
+
+statusMonitor.registerEndpoint('Instagram', '/api/download/instagram', {
+    testUrl: 'https://www.instagram.com/reel/C9bjQfRprHK',
+    requiredRuntimes: ['yt-dlp', 'python']
+});
+
+statusMonitor.registerEndpoint('Facebook', '/api/download/facebook', {
+    testUrl: 'https://www.facebook.com/watch/?v=1011741882036945',
+    requiredRuntimes: ['yt-dlp', 'python']
+});
+
+statusMonitor.registerEndpoint('Twitter', '/api/download/twitter', {
+    testUrl: 'https://x.com/premierleague/status/2028994086254842054?s=20'
+});
+
+// ============================================================
+// EPHOTO360
+// ============================================================
+statusMonitor.registerEndpoint('3D Comic', '/api/ephoto/text-effect/comic-3d', {
+    testUrl: 'KISH',
+    paramName: 'text'
+});
+
+statusMonitor.registerEndpoint('Dragon Ball', '/api/ephoto/text-effect/dragon-ball', {
+    testUrl: 'KISH',
+    paramName: 'text'
+});
+
+statusMonitor.registerEndpoint('Silver 3D', '/api/ephoto/text-effect/silver-3d', {
+    testUrl: 'KISH',
+    paramName: 'text'
+});
+
+statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorful-neon', {
+    testUrl: 'KISH',
+    paramName: 'text'
+});
+
+// ============================================================
+// AI (CONFIG-ONLY → 0 QUOTA USED)
+// ============================================================
+statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', {
+    configOnly: true,
+    requiredConfig: ['GEMINI_API_KEY']
+});
+
+statusMonitor.registerEndpoint('Kish GPT-2', '/api/ai/gpt2', {
+    configOnly: true,
+    requiredConfig: ['GEMINI_API_KEY']
+});
+
+statusMonitor.registerEndpoint('Kish GPT-4', '/api/ai/gpt4', {
+    configOnly: true,
+    requiredConfig: ['GEMINI_API_KEY']
+});
+
+statusMonitor.registerEndpoint('Kish Vision', '/api/ai/vision', {
+    configOnly: true,
+    requiredConfig: ['GEMINI_API_KEY']
+});
+
+statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/darkgo', {
+    configOnly: true
+});
+
+// ============================================================
+// TOOLS
+// ============================================================
+statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', {
+    testUrl: 'Kish Tech',
+    paramName: 'query'
+});
+
+statusMonitor.registerEndpoint('Remove Bg', '/api/tools/removebg', {
+    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg'
+});
+
+statusMonitor.registerEndpoint('Image Upscaler', '/api/tools/imageupscaler', {
+    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg'
+});
+
+statusMonitor.registerEndpoint('Photo Editor', '/api/tools/photoeditor', {
+    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
+    paramName: 'url'
+});
+
+statusMonitor.registerEndpoint('OCR', '/api/tools/ocr', {
+    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg'
+});
+
+statusMonitor.registerEndpoint('Create Pdf', '/api/tools/topdf', {
+    testUrl: 'Kish Tech',
+    paramName: 'query'
+});
+
+statusMonitor.registerEndpoint('Dns Checker', '/api/tools/dns-check', {
+    testUrl: 'google.com',
+    paramName: 'domain'
+});
+
+statusMonitor.registerEndpoint('Http Headers', '/api/tools/http-headers', {
+    testUrl: 'https://api.kishtech.co.ke'
+});
+
+statusMonitor.registerEndpoint('Server Check', '/api/tools/server-check', {
+    testUrl: 'https://api.kishtech.co.ke'
+});
+
+statusMonitor.registerEndpoint('Carbon', '/api/tools/carbon', {
+    testUrl: 'console.log(1)',
+    paramName: 'code'
+});
+
+statusMonitor.registerEndpoint('Fancy', '/api/tools/fancy', {
+    testUrl: 'Kish Tech',
+    paramName: 'text'
+});
 
 module.exports = statusMonitor;
 module.exports.StatusMonitor = StatusMonitor;
-module.exports.collectRoutes = collectRoutes;
