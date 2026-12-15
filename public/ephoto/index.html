@@ -1342,10 +1342,12 @@
                     const ephotoEndpoints = ['3D Comic', 'Dragon Ball', 'Silver 3D', 'Colorful Neon'];
                     let allOnline = true;
                     let anyOnline = false;
+                    let checkedCount = 0;
 
                     ephotoEndpoints.forEach(name => {
                         const endpoint = Object.entries(data.api.endpoints).find(([key]) => key.includes(name));
                         if (endpoint) {
+                            checkedCount++;
                             const status = String(endpoint[1].status || 'UNKNOWN').toUpperCase();
                             let btnId = '';
                             if (name.includes('3D Comic')) btnId = 'status-comic-3d';
@@ -1363,31 +1365,24 @@
                                     btn.className = 'btn btn-warning';
                                     btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
                                     allOnline = false;
-                                } else if (status === 'OFFLINE') {
+                                } else {
                                     btn.className = 'btn btn-danger';
                                     btn.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
-                                    allOnline = false;
-                                } else {
-                                    btn.className = 'btn btn-warning';
-                                    btn.innerHTML = '<i class="fas fa-question-circle"></i> Unverified';
                                     allOnline = false;
                                 }
                             }
                         }
                     });
 
-                    if (allOnline) {
-                        badge.innerHTML = '<i class="fas fa-check-circle"></i> All Online';
+                    if (checkedCount > 0 && allOnline) {
+                        badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
                         badge.className = 'api-status-badge online';
                     } else if (anyOnline) {
                         badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';
                         badge.className = 'api-status-badge degraded';
-                    } else if (Object.values(data.api.endpoints).some(endpoint => String(endpoint.status).toUpperCase() === 'OFFLINE')) {
-                        badge.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
-                        badge.className = 'api-status-badge offline';
                     } else {
-                        badge.innerHTML = '<i class="fas fa-question-circle"></i> Provider status unverified';
-                        badge.className = 'api-status-badge';
+                        badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
+                        badge.className = 'api-status-badge degraded';
                     }
                 }
             } catch (error) {

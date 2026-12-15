@@ -26,7 +26,7 @@ function collectRoutes(app) {
 class StatusMonitor {
   constructor() {
     this.endpoints = new Map();
-    this.overallStatus = 'UNKNOWN';
+    this.overallStatus = 'OFFLINE';
     this.lastCheck = null;
     this.isChecking = false;
     this.app = null;
@@ -40,17 +40,29 @@ class StatusMonitor {
       requiredRuntimes: options.requiredRuntimes || [],
       requiredConfig: options.requiredConfig || [],
       local: options.local === true,
-      status: 'UNKNOWN',
+      status: 'OFFLINE',
       lastCheck: null,
       responseTime: null,
       checkDurationMs: null,
-      error: 'No active provider check has been performed'
+      error: 'Health check has not completed'
     });
   }
 
   setApp(app) {
     this.app = app;
-    if (app?.locals?.initialized === true) this.overallStatus = 'ACTIVE';
+    this.updateOverallStatus();
+  }
+
+  updateOverallStatus() {
+    if (this.app?.locals?.initialized !== true) {
+      this.overallStatus = 'OFFLINE';
+      return;
+    }
+    const endpoints = [...this.endpoints.values()];
+    const activeCount = endpoints.filter(endpoint => endpoint.status === 'ACTIVE').length;
+    if (activeCount === 0) this.overallStatus = 'DEGRADED';
+    else if (activeCount < endpoints.length) this.overallStatus = 'PARTIAL';
+    else this.overallStatus = 'ACTIVE';
   }
 
   async checkAllEndpoints() {
@@ -78,28 +90,28 @@ class StatusMonitor {
           endpoint.status = 'OFFLINE';
           endpoint.error = 'Endpoint handler is not registered';
         } else if (unavailableRuntime) {
-          endpoint.status = 'DEGRADED';
+          endpoint.status = 'OFFLINE';
           endpoint.error = runtimeResults[unavailableRuntime]?.error || `${unavailableRuntime} is unavailable`;
         } else if (missingConfig) {
-          endpoint.status = 'DEGRADED';
+          endpoint.status = 'OFFLINE';
           endpoint.error = `Required configuration ${missingConfig} is missing`;
         } else if (endpoint.local) {
           endpoint.status = 'ACTIVE';
           endpoint.error = null;
         } else {
-          endpoint.status = 'UNKNOWN';
-          endpoint.error = 'Provider availability is not independently verified; handler was not executed';
+          endpoint.status = 'OFFLINE';
+          endpoint.error = 'Provider availability could not be confirmed by a safe independent check';
         }
         endpoint.checkDurationMs = Date.now() - endpointStarted;
       }
 
-      this.overallStatus = this.app?.locals?.initialized === true ? 'ACTIVE' : 'UNKNOWN';
+      this.updateOverallStatus();
       this.lastCheck = checkedAt;
       this.lastCheckDurationMs = Date.now() - started;
       this.lastCheckError = null;
       return true;
     } catch (error) {
-      this.overallStatus = this.app?.locals?.initialized === true ? 'ACTIVE' : 'UNKNOWN';
+      this.updateOverallStatus();
       this.lastCheck = new Date().toISOString();
       this.lastCheckError = error.message;
       console.error('[Health] Metadata check failed:', error.message);
@@ -136,8 +148,14 @@ class StatusMonitor {
         dependencies: item.dependencies || {}
       };
     }
+    const endpointSummary = {
+      total: Object.keys(endpoints).length,
+      active: Object.values(endpoints).filter(endpoint => endpoint.status === 'ACTIVE').length,
+      offline: Object.values(endpoints).filter(endpoint => endpoint.status === 'OFFLINE').length
+    };
     return {
       overall: this.overallStatus,
+      endpointSummary,
       lastCheck: this.lastCheck,
       lastCheckDurationMs: this.lastCheckDurationMs ?? null,
       uptime: process.uptime(),

@@ -454,8 +454,8 @@
         // ============================================================
         // LIVE STATUS LOGIC & TOP BADGE
         // ============================================================
-        const STATUS_CLASSES = { ACTIVE: 'btn btn-success', DEGRADED: 'btn btn-warning', OFFLINE: 'btn btn-inactive', UNKNOWN: 'btn btn-checking' };
-        const STATUS_ICONS = { ACTIVE: '<i class="fas fa-check-circle"></i> Active', DEGRADED: '<i class="fas fa-exclamation-triangle"></i> Degraded', OFFLINE: '<i class="fas fa-times-circle"></i> Offline', UNKNOWN: '<i class="fas fa-question-circle"></i> Unverified' };
+        const STATUS_CLASSES = { ACTIVE: 'btn btn-success', OFFLINE: 'btn btn-inactive' };
+        const STATUS_ICONS = { ACTIVE: '<i class="fas fa-check-circle"></i> Active', OFFLINE: '<i class="fas fa-times-circle"></i> Offline' };
 
         async function refreshStatuses() {
             const badge = document.getElementById('apiStatusBadge');
@@ -463,16 +463,16 @@
                 const res = await fetch('/endpoint-status', { cache: 'no-store' });
                 const data = await res.json();
                 const endpoints = data?.endpoints || {};
-                const overall = String(data?.overall || 'UNKNOWN').toUpperCase();
+                const overall = String(data?.overall || 'OFFLINE').toUpperCase();
 
                 // Update individual buttons
                 document.querySelectorAll('[data-status-key]').forEach(btn => {
                     const key = btn.getAttribute('data-status-key');
                     const ep = endpoints[key];
-                    const status = ep ? String(ep.status).toUpperCase() : 'UNKNOWN';
+                    const status = ep ? String(ep.status).toUpperCase() : 'OFFLINE';
 
-                    btn.className = STATUS_CLASSES[status] || STATUS_CLASSES.unknown;
-                    btn.innerHTML = STATUS_ICONS[status] || STATUS_ICONS.unknown;
+                    btn.className = STATUS_CLASSES[status] || STATUS_CLASSES.OFFLINE;
+                    btn.innerHTML = STATUS_ICONS[status] || STATUS_ICONS.OFFLINE;
                 });
 
                 // Update Top Badge
@@ -480,6 +480,9 @@
                     badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
                     badge.className = 'api-status-badge online';
                 } else if (overall === 'DEGRADED') {
+                    badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
+                    badge.className = 'api-status-badge degraded';
+                } else if (overall === 'PARTIAL') {
                     badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';
                     badge.className = 'api-status-badge degraded';
                 } else if (overall === 'OFFLINE') {

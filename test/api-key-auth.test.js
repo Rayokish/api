@@ -232,10 +232,11 @@ test('status contract retains dashboard fields and reports exact health states',
   for (const field of ['rss', 'heapUsed', 'heapTotal', 'external', 'arrayBuffers']) {
     assert.ok(Number.isFinite(status.body.server.memoryDetails[field]), `memoryDetails.${field}`);
   }
-  assert.ok(['ACTIVE', 'DEGRADED', 'OFFLINE', 'UNKNOWN'].includes(status.body.api.status));
+  assert.ok(['ACTIVE', 'PARTIAL', 'DEGRADED', 'OFFLINE'].includes(status.body.api.status));
   for (const endpoint of Object.values(status.body.api.endpoints)) {
-    assert.ok(['ACTIVE', 'DEGRADED', 'OFFLINE', 'UNKNOWN'].includes(endpoint.status));
+    assert.ok(['ACTIVE', 'OFFLINE'].includes(endpoint.status));
   }
+  assert.equal(status.body.api.endpointSummary.active + status.body.api.endpointSummary.offline, status.body.api.endpointSummary.total);
 });
 
 test('passive status monitor checks route registration without executing handlers or providers', async () => {
@@ -243,16 +244,33 @@ test('passive status monitor checks route registration without executing handler
   const mockApp = express();
   let calls = 0;
   mockApp.get('/api/mock-expensive', (req, res) => { calls++; res.json({ ok: true }); });
+  mockApp.get('/api/mock-local', (req, res) => { calls++; res.json({ ok: true }); });
   mockApp.locals.initialized = true;
   const monitor = new StatusMonitor();
   monitor.setApp(mockApp);
   monitor.registerEndpoint('mock', '/api/mock-expensive');
+  monitor.registerEndpoint('local', '/api/mock-local', { local: true });
   await monitor.checkAllEndpoints();
   assert.equal(calls, 0);
-  assert.equal(monitor.getStatus().overall, 'ACTIVE');
+  assert.equal(monitor.getStatus().overall, 'PARTIAL');
   assert.equal(monitor.getStatus().endpoints.mock.registered, true);
-  assert.equal(monitor.getStatus().endpoints.mock.status, 'UNKNOWN');
+  assert.equal(monitor.getStatus().endpoints.mock.status, 'OFFLINE');
+  assert.equal(monitor.getStatus().endpoints.local.status, 'ACTIVE');
+  assert.deepEqual(monitor.getStatus().endpointSummary, { total: 2, active: 1, offline: 1 });
   assert.equal((await fetch(`${base}/api/mock-expensive`)).status, 401);
+});
+
+test('monitor reports DEGRADED when all endpoints are offline', async () => {
+  const express = require('express');
+  const mockApp = express();
+  mockApp.get('/api/mock-offline', (req, res) => res.json({ ok: true }));
+  mockApp.locals.initialized = true;
+  const monitor = new StatusMonitor();
+  monitor.setApp(mockApp);
+  monitor.registerEndpoint('offline', '/api/mock-offline');
+  await monitor.checkAllEndpoints();
+  assert.equal(monitor.getStatus().endpoints.offline.status, 'OFFLINE');
+  assert.equal(monitor.getStatus().overall, 'DEGRADED');
 });
 
 test('runtime metrics expose Node and container/process memory measurements', async () => {

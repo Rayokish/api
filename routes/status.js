@@ -65,6 +65,7 @@ router.get('/status', async (req, res) => {
     },
     api: {
       status: health.overall,
+      endpointSummary: health.endpointSummary,
       lastCheck: health.lastCheck,
       lastCheckDurationMs: health.lastCheckDurationMs,
       runtimes: health.runtimes,
@@ -75,7 +76,7 @@ router.get('/status', async (req, res) => {
 
 router.get('/endpoint-status', (req, res) => {
   const health = statusMonitor.getStatus();
-  res.json({ overall: health.overall, lastCheck: health.lastCheck, runtimes: health.runtimes, endpoints: health.endpoints });
+  res.json({ overall: health.overall, endpointSummary: health.endpointSummary, lastCheck: health.lastCheck, runtimes: health.runtimes, endpoints: health.endpoints });
 });
 
 router.get('/health', async (req, res) => {

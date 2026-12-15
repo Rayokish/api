@@ -1015,21 +1015,19 @@
         // ============================================================
         const STATUS_BUTTON_CLASSES = {
             ACTIVE: 'btn btn-success',
-            DEGRADED: 'btn btn-warning',
             OFFLINE: 'btn btn-fail',
-            UNKNOWN: 'btn btn-warning'
+            UNKNOWN: 'btn btn-fail'
         };
         const STATUS_ICONS = {
             ACTIVE: '<i class="fas fa-check-circle"></i> Active',
-            DEGRADED: '<i class="fas fa-exclamation-triangle"></i> Degraded',
             OFFLINE: '<i class="fas fa-exclamation-circle"></i> Offline',
-            UNKNOWN: '<i class="fas fa-question-circle"></i> Unverified'
+            UNKNOWN: '<i class="fas fa-exclamation-circle"></i> Offline'
         };
 
         function setStatusButton(btn, status) {
-            const state = String(status || 'UNKNOWN').toUpperCase();
-            const cls = STATUS_BUTTON_CLASSES[state] || STATUS_BUTTON_CLASSES.UNKNOWN;
-            const icon = STATUS_ICONS[state] || STATUS_ICONS.UNKNOWN;
+            const state = String(status || 'OFFLINE').toUpperCase();
+            const cls = STATUS_BUTTON_CLASSES[state] || STATUS_BUTTON_CLASSES.OFFLINE;
+            const icon = STATUS_ICONS[state] || STATUS_ICONS.OFFLINE;
             btn.className = cls;
             btn.innerHTML = icon;
         }
@@ -1060,6 +1058,9 @@
                     badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
                     badge.className = 'api-status-badge online';
                 } else if (overall === 'DEGRADED') {
+                    badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
+                    badge.className = 'api-status-badge degraded';
+                } else if (overall === 'PARTIAL') {
                     badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';
                     badge.className = 'api-status-badge degraded';
                 } else if (overall === 'OFFLINE') {
