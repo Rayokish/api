@@ -6,12 +6,13 @@ const dns = require('dns').promises;
 const net = require('net');
 
 const API_BASE = 'https://hardparse.com';
-const MAX_FILE_SIZE = 25 * 1024 * 1024; // 25 MB
+const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const DOWNLOAD_TIMEOUT = 60000;
 const PARSE_TIMEOUT = 180000;
+const MAX_DOWNLOAD_RETRIES = 3;
+const MAX_REDIRECTS = 4;
 
-const sleep = (ms) =>
-    new Promise(resolve => setTimeout(resolve, ms));
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function isPrivateIP(ip) {
     if (net.isIPv4(ip)) {
@@ -69,7 +70,7 @@ async function validatePublicUrl(value) {
         !parsed.hostname ||
         parsed.username ||
         parsed.password ||
-        parsed.port && parsed.port !== '443'
+        (parsed.port && parsed.port !== '443')
     ) {
         throw new Error('Invalid image URL.');
     }
@@ -111,85 +112,185 @@ async function validatePublicUrl(value) {
     return parsed;
 }
 
+function getRetryDelay(headers, attempt) {
+    const retryAfter = headers?.['retry-after'];
+
+    if (retryAfter) {
+        const seconds = Number(retryAfter);
+
+        if (Number.isFinite(seconds) && seconds > 0) {
+            return Math.min(seconds * 1000, 30000);
+        }
+
+        const date = Date.parse(retryAfter);
+
+        if (!Number.isNaN(date)) {
+            return Math.min(
+                Math.max(date - Date.now(), 1000),
+                30000
+            );
+        }
+    }
+
+    return Math.min(2000 * Math.pow(2, attempt), 10000);
+}
+
 async function downloadFile(url) {
     let currentUrl = url;
 
-    for (let attempt = 0; attempt <= 4; attempt++) {
+    for (let redirect = 0; redirect <= MAX_REDIRECTS; redirect++) {
         const parsed = await validatePublicUrl(currentUrl);
+        let redirected = false;
 
-        let response;
+        for (
+            let attempt = 0;
+            attempt < MAX_DOWNLOAD_RETRIES;
+            attempt++
+        ) {
+            let response;
 
-        try {
-            response = await axios.get(parsed.href, {
-                responseType: 'arraybuffer',
-                timeout: DOWNLOAD_TIMEOUT,
-                maxRedirects: 0,
-                maxContentLength: MAX_FILE_SIZE,
-                maxBodyLength: MAX_FILE_SIZE,
-                validateStatus: status =>
-                    (status >= 200 && status < 300) ||
-                    [301, 302, 303, 307, 308].includes(status)
-            });
-        } catch (error) {
-            if (error.response) {
+            try {
+                response = await axios.get(parsed.href, {
+                    responseType: 'arraybuffer',
+                    timeout: DOWNLOAD_TIMEOUT,
+                    maxRedirects: 0,
+                    maxContentLength: MAX_FILE_SIZE,
+                    maxBodyLength: MAX_FILE_SIZE,
+                    validateStatus: status =>
+                        (status >= 200 && status < 300) ||
+                        [301, 302, 303, 307, 308, 429].includes(status),
+
+                    headers: {
+                        'User-Agent':
+                            'Mozilla/5.0 (compatible; KishAPI/2.0)',
+                        'Accept':
+                            'image/avif,image/webp,image/apng,image/*,application/pdf,*/*;q=0.8'
+                    }
+                });
+            } catch (error) {
+                if (error.response?.status === 429) {
+                    if (attempt === MAX_DOWNLOAD_RETRIES - 1) {
+                        throw new Error(
+                            'Source image host rate limit reached after retries.'
+                        );
+                    }
+
+                    const delay = getRetryDelay(
+                        error.response.headers,
+                        attempt
+                    );
+
+                    console.log(
+                        `[OCR] Source returned 429. Retrying in ${delay}ms.`
+                    );
+
+                    await sleep(delay);
+                    continue;
+                }
+
+                if (error.response) {
+                    throw new Error(
+                        `Image download failed with HTTP ${error.response.status}.`
+                    );
+                }
+
                 throw new Error(
-                    `Image download failed with HTTP ${error.response.status}.`
+                    `Image download failed: ${error.message}`
                 );
             }
 
-            throw new Error(`Image download failed: ${error.message}`);
-        }
+            if (response.status === 429) {
+                if (attempt === MAX_DOWNLOAD_RETRIES - 1) {
+                    throw new Error(
+                        'Source image host rate limit reached after retries.'
+                    );
+                }
 
-        if ([301, 302, 303, 307, 308].includes(response.status)) {
-            const location = response.headers.location;
+                const delay = getRetryDelay(
+                    response.headers,
+                    attempt
+                );
 
-            if (!location || attempt === 4) {
-                throw new Error('Too many or invalid image redirects.');
+                console.log(
+                    `[OCR] Source returned 429. Retrying in ${delay}ms.`
+                );
+
+                await sleep(delay);
+                continue;
             }
 
-            currentUrl = new URL(location, parsed).href;
-            continue;
+            if ([301, 302, 303, 307, 308].includes(response.status)) {
+                const location = response.headers.location;
+
+                if (!location || redirect === MAX_REDIRECTS) {
+                    throw new Error('Too many or invalid image redirects.');
+                }
+
+                currentUrl = new URL(location, parsed).href;
+                redirected = true;
+                break;
+            }
+
+            const buffer = Buffer.from(response.data);
+
+            if (!buffer.length) {
+                throw new Error('Downloaded file is empty.');
+            }
+
+            if (buffer.length > MAX_FILE_SIZE) {
+                throw new Error('File exceeds the 25 MB upload limit.');
+            }
+
+            const contentType = String(
+                response.headers['content-type'] || ''
+            )
+                .split(';')[0]
+                .trim()
+                .toLowerCase();
+
+            const allowedTypes = {
+                'image/jpeg': 'image.jpg',
+                'image/png': 'image.png',
+                'image/webp': 'image.webp',
+                'image/tiff': 'image.tiff',
+                'image/bmp': 'image.bmp',
+                'application/pdf': 'document.pdf'
+            };
+
+            const filename = allowedTypes[contentType];
+
+            if (!filename) {
+                throw new Error(
+                    `Unsupported file type: ${contentType || 'unknown'}`
+                );
+            }
+
+            return {
+                buffer,
+                filename,
+                contentType
+            };
         }
 
-        const buffer = Buffer.from(response.data);
-
-        if (!buffer.length) {
-            throw new Error('Downloaded file is empty.');
+        if (!redirected) {
+            throw new Error('Unable to download image after retries.');
         }
-
-        if (buffer.length > MAX_FILE_SIZE) {
-            throw new Error('File exceeds the 25 MB upload limit.');
-        }
-
-        const contentType = String(
-            response.headers['content-type'] || ''
-        ).split(';')[0].toLowerCase();
-
-        const allowedTypes = {
-            'image/jpeg': 'image.jpg',
-            'image/png': 'image.png',
-            'image/webp': 'image.webp',
-            'image/tiff': 'image.tiff',
-            'image/bmp': 'image.bmp',
-            'application/pdf': 'document.pdf'
-        };
-
-        const filename = allowedTypes[contentType];
-
-        if (!filename) {
-            throw new Error(
-                `Unsupported file type: ${contentType || 'unknown'}`
-            );
-        }
-
-        return {
-            buffer,
-            filename,
-            contentType
-        };
     }
 
-    throw new Error('Unable to download image.');
+    throw new Error('Too many redirects.');
+}
+
+function validateJobUrl(path) {
+    const url = new URL(path, API_BASE);
+
+    if (
+        url.protocol !== 'https:' ||
+        url.hostname !== 'hardparse.com'
+    ) {
+        throw new Error('Invalid OCR job URL.');
+    }
+
+    return url.href;
 }
 
 async function getQueuedResult(data) {
@@ -197,21 +298,8 @@ async function getQueuedResult(data) {
         throw new Error('OCR provider returned an invalid queued job.');
     }
 
-    function safeJobUrl(path) {
-        const url = new URL(path, API_BASE);
-
-        if (
-            url.protocol !== 'https:' ||
-            url.hostname !== 'hardparse.com'
-        ) {
-            throw new Error('Invalid OCR job URL.');
-        }
-
-        return url.href;
-    }
-
-    const statusUrl = safeJobUrl(data.status_url);
-    const resultUrl = safeJobUrl(data.result_url);
+    const statusUrl = validateJobUrl(data.status_url);
+    const resultUrl = validateJobUrl(data.result_url);
 
     const deadline = Date.now() + 5 * 60 * 1000;
 
@@ -219,29 +307,29 @@ async function getQueuedResult(data) {
         await sleep(3000);
 
         const statusResponse = await axios.get(statusUrl, {
-            timeout: 30000
+            timeout: 30000,
+            headers: {
+                Accept: 'application/json'
+            }
         });
 
         const status = statusResponse.data;
-
-        if (status.is_terminal || status.status === 'done') {
-            if (status.status === 'failed') {
-                throw new Error(
-                    status.error || 'OCR processing failed.'
-                );
-            }
-
-            const resultResponse = await axios.get(resultUrl, {
-                timeout: 60000
-            });
-
-            return resultResponse.data;
-        }
 
         if (status.status === 'failed') {
             throw new Error(
                 status.error || 'OCR processing failed.'
             );
+        }
+
+        if (status.is_terminal || status.status === 'done') {
+            const resultResponse = await axios.get(resultUrl, {
+                timeout: 60000,
+                headers: {
+                    Accept: 'application/json'
+                }
+            });
+
+            return resultResponse.data;
         }
     }
 
@@ -254,11 +342,19 @@ async function ocr(url) {
             throw new Error('Image URL is required.');
         }
 
-        console.log('[OCR] Downloading source file...');
+        console.log('[OCR] Starting extraction.');
+
+        // Step 1: Download original image or PDF.
+        console.log('[OCR] Downloading source file.');
 
         const file = await downloadFile(url);
 
-        console.log('[OCR] Uploading file to Hardparse...');
+        console.log(
+            `[OCR] Downloaded ${file.filename} (${file.buffer.length} bytes).`
+        );
+
+        // Step 2: Upload to Hardparse.
+        console.log('[OCR] Uploading file to Hardparse.');
 
         const form = new FormData();
 
@@ -289,20 +385,31 @@ async function ocr(url) {
 
         let result = response.data;
 
+        // Step 3: Wait if the provider queued the job.
         if (response.status === 202) {
-            console.log('[OCR] Job queued. Waiting for result...');
+            console.log('[OCR] Job queued. Waiting for completion.');
+
             result = await getQueuedResult(result);
         }
 
-        if (!result || typeof result.markdown !== 'string') {
-            throw new Error('OCR returned no extracted Markdown text.');
+        // Step 4: Validate result.
+        if (
+            !result ||
+            typeof result.markdown !== 'string'
+        ) {
+            throw new Error(
+                'OCR provider returned no extracted Markdown text.'
+            );
         }
 
-        console.log('[OCR] Extraction completed.');
+        console.log('[OCR] Extraction completed successfully.');
 
         return {
             text: result.markdown,
-            pages: result.page_count || result.pages?.length || 1,
+            pages:
+                result.page_count ||
+                result.pages?.length ||
+                1,
             remaining:
                 response.headers['x-ratelimit-remaining'] ??
                 result.remaining ??
@@ -310,12 +417,18 @@ async function ocr(url) {
         };
 
     } catch (error) {
+        console.error('[OCR] Extraction failed:', error.message);
+
         if (error.response?.status === 429) {
-            throw new Error('OCR provider rate limit reached. Try again later.');
+            throw new Error(
+                'OCR provider rate limit reached. Try again later.'
+            );
         }
 
         if (error.response?.status === 503) {
-            throw new Error('OCR service is temporarily unavailable. Try again.');
+            throw new Error(
+                'OCR service is temporarily unavailable.'
+            );
         }
 
         throw new Error(`OCR Error: ${error.message}`);
