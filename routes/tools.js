@@ -1,8 +1,28 @@
 const express = require('express');
 const router = express.Router();
 const config = require('../config');
+const os = require('os');
 const multer = require('multer');
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 200 * 1024 * 1024 } });
+const MAX_UPLOAD_BYTES = Math.min(200, Math.max(1, Number(process.env.UPLOAD_MAX_FILE_SIZE_MB) || 50)) * 1024 * 1024;
+const MAX_CONCURRENT_UPLOADS = Math.max(1, Number(process.env.UPLOAD_MAX_CONCURRENT) || 4);
+const upload = multer({ dest: os.tmpdir(), limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } });
+let activeUploads = 0;
+
+function limitUploadConcurrency(req, res, next) {
+    if (activeUploads >= MAX_CONCURRENT_UPLOADS) {
+        return res.status(503).json({ status: 503, success: false, creator: config.creator, error: 'Upload capacity is busy; retry shortly' });
+    }
+    activeUploads++;
+    let released = false;
+    const release = () => {
+        if (released) return;
+        released = true;
+        activeUploads = Math.max(0, activeUploads - 1);
+    };
+    res.once('finish', release);
+    res.once('close', release);
+    next();
+}
 
 const {
     createQR,
@@ -107,13 +127,15 @@ router.get('/topdf', async (req, res) => {
 // ============================================================
 // 7. Uploader (POST multipart)
 // ============================================================
-router.post('/upload', upload.single('file'), async (req, res) => {
+router.post('/upload', limitUploadConcurrency, upload.single('file'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "file is required" });
-        const result = await uploadFile(req.file.buffer, req.file.originalname, req.file.mimetype);
+        const result = await uploadFile(req.file.path, req.file.originalname, req.file.mimetype);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
         res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+    } finally {
+        if (req.file?.path) await require('fs').promises.rm(req.file.path, { force: true }).catch(() => {});
     }
 });
 

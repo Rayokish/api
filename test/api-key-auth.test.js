@@ -263,6 +263,23 @@ test('runtime metrics expose Node and container/process memory measurements', as
   for (const field of ['rss', 'heapUsed', 'heapTotal', 'external', 'arrayBuffers']) assert.ok(Number.isFinite(memory[field]));
 });
 
+test('uploaded files are copied from temp storage without buffering and temp files are removed', async () => {
+  const uploadFile = require('../scrapers/tools/upload').uploadFile;
+  const tempFile = path.join(testData, 'upload-temp');
+  const contents = Buffer.from('bounded upload test payload');
+  await fs.writeFile(tempFile, contents);
+  const result = await uploadFile(tempFile, '../../unsafe name.txt', 'text/plain');
+  const savedFile = path.join(__dirname, '../public/uploads', result.filename);
+  try {
+    assert.equal(result.size, contents.length);
+    assert.match(result.filename, /^\d+-[a-f0-9]+-unsafe_name\.txt$/);
+    assert.deepEqual(await fs.readFile(savedFile), contents);
+    await assert.rejects(fs.access(tempFile));
+  } finally {
+    await fs.rm(savedFile, { force: true });
+  }
+});
+
 test('spoofed axios user-agent is counted while authenticated loopback probe traffic is skipped', async () => {
   const beforeSpoof = (await runtimeStats.snapshot()).totalRequests;
   const spoofed = await fetch(`${base}/counter-probe-test`, { headers: { 'User-Agent': 'axios-compatible-client' } });
