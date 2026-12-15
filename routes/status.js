@@ -45,6 +45,9 @@ router.get('/runtime', async (req, res) => {
 });
 
 router.get('/status', async (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   let stats;
   try { stats = await runtimeStats.snapshot(); }
   catch { stats = { totalRequests: 0, runtime: runtimeStats.formatRuntime(process.uptime()), lastUpdated: null }; }
@@ -75,6 +78,9 @@ router.get('/status', async (req, res) => {
 });
 
 router.get('/endpoint-status', (req, res) => {
+  res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.set('Pragma', 'no-cache');
+  res.set('Expires', '0');
   const health = statusMonitor.getStatus();
   res.json({ overall: health.overall, endpointSummary: health.endpointSummary, lastCheck: health.lastCheck, runtimes: health.runtimes, endpoints: health.endpoints });
 });

@@ -1332,7 +1332,7 @@
         // API status
         async function checkAPIStatus() {
             try {
-                const response = await fetch('/status');
+                const response = await fetch('/status', { cache: 'no-store' });
                 const data = await response.json();
 
                 const badge = document.getElementById('apiStatusBadge');

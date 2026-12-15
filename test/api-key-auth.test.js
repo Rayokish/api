@@ -226,6 +226,10 @@ test('status contract retains dashboard fields and reports exact health states',
     assert.ok(Number.isFinite(endpoint.checkDurationMs));
   }
   const status = await request('/status');
+  const statusHeaders = await fetch(`${base}/status`, { cache: 'no-store' });
+  assert.match(statusHeaders.headers.get('cache-control'), /no-store/);
+  const endpointStatusHeaders = await fetch(`${base}/endpoint-status`, { cache: 'no-store' });
+  assert.match(endpointStatusHeaders.headers.get('cache-control'), /no-store/);
   assert.equal(status.status, 200);
   assert.ok('runtime' in status.body.server);
   assert.ok('totalRequests' in status.body.server);
