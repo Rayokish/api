@@ -28,6 +28,21 @@ let runtimeCache = null;
 let runtimeCacheTime = 0;
 
 const RUNTIME_CACHE_TTL = 5 * 60 * 1000;
+let requestQueue = Promise.resolve();
+let queuedExtractions = 0;
+const MAX_QUEUED_EXTRACTIONS = Math.max(1, Number(process.env.YOUTUBE_MAX_QUEUED) || 20);
+
+function queueExtraction(task) {
+    if (queuedExtractions >= MAX_QUEUED_EXTRACTIONS) {
+        const error = new Error('YouTube extraction queue is busy; retry shortly');
+        error.statusCode = 503;
+        throw error;
+    }
+    queuedExtractions++;
+    const current = requestQueue.then(() => task());
+    requestQueue = current.catch(() => {});
+    return current.finally(() => { queuedExtractions = Math.max(0, queuedExtractions - 1); });
+}
 
 // ============================================================
 // RUNTIME CHECK
@@ -311,6 +326,7 @@ async function ytDl(url, format = 'mp4') {
             ? 'mp3'
             : 'mp4';
 
+    return queueExtraction(async () => {
     let cookiesPath = null;
 
     try {
@@ -372,7 +388,8 @@ async function ytDl(url, format = 'mp4') {
             options,
             {
                 timeout: EXTRACTION_TIMEOUT,
-                maxBuffer: 20 * 1024 * 1024
+                maxBuffer: 20 * 1024 * 1024,
+                killSignal: 'SIGKILL'
             }
         );
 
@@ -412,6 +429,7 @@ async function ytDl(url, format = 'mp4') {
             } catch (_) {}
         }
     }
+    });
 }
 
 // ============================================================

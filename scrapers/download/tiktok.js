@@ -4,6 +4,8 @@ const TikTok = require('@tobyg74/tiktok-api-dl');
 
 const DEFAULT_VERSION = 'v1';
 const REQUEST_TIMEOUT = 45000;
+const MAX_CONCURRENT_EXTRACTIONS = Math.max(1, Number(process.env.TIKTOK_MAX_CONCURRENT) || 8);
+let activeExtractions = 0;
 
 const ALLOWED_HOSTS = new Set([
     'tiktok.com',
@@ -150,14 +152,24 @@ async function tiktokDl(input) {
             );
         }
 
+        if (activeExtractions >= MAX_CONCURRENT_EXTRACTIONS) {
+            const error = new Error('TikTok extraction capacity is busy; retry shortly');
+            error.statusCode = 503;
+            throw error;
+        }
+
         console.log(`[TikTok] Extraction started (${version})`);
 
         let timeout;
 
         try {
-            const extraction = TikTok.Downloader(url, {
-                version
-            });
+            const extraction = Promise.resolve().then(() => TikTok.Downloader(url, { version }));
+            activeExtractions++;
+            let released = false;
+            const releaseSlot = () => {
+                if (!released) { released = true; activeExtractions = Math.max(0, activeExtractions - 1); }
+            };
+            extraction.then(releaseSlot, releaseSlot);
 
             const response = await Promise.race([
                 extraction,
@@ -182,7 +194,9 @@ async function tiktokDl(input) {
         console.error('[TikTok] Extraction failed:', error.message);
         
         // ✅ THROW the error instead of returning { success: false }
-        throw new Error(error.message || 'TikTok download failed');
+        const wrapped = new Error(error.message || 'TikTok download failed');
+        if (error.statusCode) wrapped.statusCode = error.statusCode;
+        throw wrapped;
     }
 }
 

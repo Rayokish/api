@@ -8,6 +8,8 @@ const app = express();
 const config = require('./config');
 const requestCounter = require('./middleware/requestCounter');
 const apiKeyAuth = require('./middleware/apiKeyAuth');
+const statusMonitor = require('./middleware/statusMonitor');
+const runtimeStats = require('./services/runtimeStats');
 const adminEndpoints = require('./routes/admin');
 
 app.disable('x-powered-by');
@@ -64,6 +66,11 @@ app.use((err, req, res, next) => {
         result: { error: status === 413 ? 'Request body too large' : 'Internal Server Error' }
     });
 });
+
+app.locals.initialized = true;
+statusMonitor.setApp(app);
+runtimeStats.start();
+statusMonitor.start(app);
 
 if (require.main === module) {
     const PORT = process.env.PORT || 3000;

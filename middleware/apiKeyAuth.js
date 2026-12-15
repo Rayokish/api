@@ -89,3 +89,4 @@ module.exports = async function apiKeyAuth(req, res, next) {
 
 module.exports.extractKey = extractKey;
 module.exports.INTERNAL_PROBE_SECRET = INTERNAL_PROBE_SECRET;
+module.exports.isInternalProbe = isInternalProbe;

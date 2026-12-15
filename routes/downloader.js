@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const config = require('../config');
-const { responseCache } = require('../utils/serviceManager');
+const { responseCache, responseCacheMaxKeys } = require('../utils/serviceManager');
 
 const {
   twtDl,
@@ -15,13 +15,17 @@ const {
 function cachedRoute(cachePrefix, handler) {
     return async (req, res) => {
         const url = req.query.url;
-        if (!url) {
+        if (typeof url !== 'string' || !url) {
             return res.status(400).json({
                 status: 400,
                 success: false,
                 creator: config.creator,
                 error: "Url parameter cannot be blank"
             });
+        }
+
+        if (url.length > 4096) {
+            return res.status(400).json({ status: 400, success: false, creator: config.creator, error: 'Url parameter is too long' });
         }
 
         const cacheKey = `${cachePrefix}:${url}`;
@@ -41,6 +45,10 @@ function cachedRoute(cachePrefix, handler) {
         // 2. Cache miss → call scraper
         try {
             const result = await handler(url);
+            if (!responseCache.has(cacheKey)) {
+                const keys = responseCache.keys();
+                if (keys.length >= responseCacheMaxKeys) responseCache.del(keys[0]);
+            }
             responseCache.set(cacheKey, result);
             res.json({
                 status: 200,
@@ -49,8 +57,9 @@ function cachedRoute(cachePrefix, handler) {
                 result
             });
         } catch (error) {
-            res.status(500).json({
-                status: 500,
+            const status = error.statusCode === 503 ? 503 : 500;
+            res.status(status).json({
+                status,
                 success: false,
                 creator: config.creator,
                 error: error.message,

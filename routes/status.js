@@ -1,160 +1,87 @@
+'use strict';
+
 const express = require('express');
-const router = express.Router();
-const os = require('os');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
+const router = express.Router();
 const statusMonitor = require('../middleware/statusMonitor');
 const apiKeyService = require('../services/apiKeyService');
+const runtimeStats = require('../services/runtimeStats');
 const config = require('../config');
 const startTime = Date.now();
 
-const UPDATE_INTERVAL = 1000;
-const DATA_FILE = path.join(__dirname, './status.json');
+function formatBytes(bytes) { return runtimeStats.formatBytes(bytes); }
 
-function formatBytes(bytes) {
-  const byteToKB = 1 / 1024;
-  const byteToMB = 1 / Math.pow(1024, 2);
-  const byteToGB = 1 / Math.pow(1024, 3);
-
-  if (bytes >= Math.pow(1024, 3)) {
-    return (bytes * byteToGB).toFixed(2) + ' GB';
-  } else if (bytes >= Math.pow(1024, 2)) {
-    return (bytes * byteToMB).toFixed(2) + ' MB';
-  } else if (bytes >= 1024) {
-    return (bytes * byteToKB).toFixed(2) + ' KB';
-  }
-  return bytes.toFixed(2) + ' bytes';
-}
-
-function runtime(seconds) {
-  seconds = Number(seconds);
-  const d = Math.floor(seconds / (3600 * 24));
-  const h = Math.floor((seconds % (3600 * 24)) / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const parts = [];
-  if (d > 0) parts.push(d + 'd');
-  if (h > 0) parts.push(h + 'h');
-  if (m > 0) parts.push(m + 'm');
-  if (s > 0) parts.push(s + 's');
-  return parts.join(' ') || '0s';
-}
-
-function initializeDataFile() {
+async function readiness() {
+  if (statusMonitor.app?.locals?.initialized !== true) return { ready: false, error: 'Application initialization is incomplete' };
   try {
-    if (!fs.existsSync(path.dirname(DATA_FILE))) {
-      fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-    }
-    const defaults = {
-      serverStartTime: startTime,
-      lastUpdated: Date.now(),
-      totalRequests: 0,
-      memoryUsage: {
-        free: formatBytes(os.freemem()),
-        total: formatBytes(os.totalmem())
-      },
-      runtimeSeconds: 0,
-      runtime: '0s'
-    };
-    if (!fs.existsSync(DATA_FILE)) {
-      fs.writeFileSync(DATA_FILE, JSON.stringify(defaults, null, 2));
-      return defaults;
-    }
-  } catch (err) {
-    console.error('Error initializing data file:', err);
+    await Promise.all([
+      fs.promises.access(path.dirname(apiKeyService.DATA_FILE), fs.constants.R_OK | fs.constants.W_OK),
+      fs.promises.access(path.dirname(runtimeStats.DATA_FILE), fs.constants.R_OK | fs.constants.W_OK)
+    ]);
+    return { ready: true, error: null };
+  } catch (error) {
+    return { ready: false, error: `Required local storage is unavailable: ${error.message}` };
   }
 }
 
-function readStatsFile() {
-  try {
-    if (fs.existsSync(DATA_FILE)) {
-      const data = fs.readFileSync(DATA_FILE, 'utf8');
-      return JSON.parse(data);
-    }
-    return null;
-  } catch (err) {
-    console.error('Error reading stats file:', err);
-    return null;
-  }
-}
-
-function updateStatsFile() {
-  try {
-    let currentStats = readStatsFile();
-    if (!currentStats) return;
-
-    const now = Date.now();
-    const elapsed = Math.floor((now - currentStats.lastUpdated) / 1000);
-    currentStats.runtimeSeconds = (currentStats.runtimeSeconds || 0) + elapsed;
-    currentStats.runtime = runtime(currentStats.runtimeSeconds);
-    currentStats.lastUpdated = now;
-    currentStats.memoryUsage = {
-      free: formatBytes(os.freemem()),
-      total: formatBytes(os.totalmem())
-    };
-
-    const tempFile = DATA_FILE + '.tmp';
-    fs.writeFileSync(tempFile, JSON.stringify(currentStats, null, 2));
-    fs.renameSync(tempFile, DATA_FILE);
-  } catch (err) {
-    console.error('Error updating stats file:', err);
-  }
-}
-
-initializeDataFile();
-const statsInterval = setInterval(updateStatsFile, UPDATE_INTERVAL);
-if (typeof statsInterval.unref === 'function') statsInterval.unref();
-updateStatsFile();
-
-router.get('/runtime', (req, res) => {
-  const stats = readStatsFile() || {};
-  res.json({ runtime: stats.runtime || '0s' });
+router.get('/health/live', (req, res) => {
+  res.status(200).json({ status: 'ACTIVE', uptime: process.uptime() });
 });
 
-// ✅ Main /status route (Nested)
-router.get('/status', (req, res) => {
-  const stats = readStatsFile() || {};
-  const health = statusMonitor.getStatus();
+router.get('/health/ready', async (req, res) => {
+  const result = await readiness();
+  res.status(result.ready ? 200 : 503).json({ status: result.ready ? 'ACTIVE' : 'OFFLINE', ready: result.ready, error: result.error });
+});
 
+router.get('/runtime', async (req, res) => {
+  try {
+    const stats = await runtimeStats.snapshot();
+    res.json({ runtime: stats.runtime || runtimeStats.formatRuntime(process.uptime()) });
+  } catch (error) {
+    res.json({ runtime: runtimeStats.formatRuntime(process.uptime()), error: 'Persisted runtime statistics are temporarily unavailable' });
+  }
+});
+
+router.get('/status', async (req, res) => {
+  let stats;
+  try { stats = await runtimeStats.snapshot(); }
+  catch { stats = { totalRequests: 0, runtime: runtimeStats.formatRuntime(process.uptime()), lastUpdated: null }; }
+  const memory = await runtimeStats.getMemorySnapshot();
+  const health = statusMonitor.getStatus();
   const freeBytes = os.freemem();
   const totalBytes = os.totalmem();
   const usedBytes = totalBytes - freeBytes;
 
   res.json({
     server: {
-      runtime: stats.runtime || '0s',
+      runtime: stats.runtime || runtimeStats.formatRuntime(process.uptime()),
       memory: `${formatBytes(usedBytes)} used / ${formatBytes(totalBytes)} total`,
       totalRequests: stats.totalRequests || 0,
       lastUpdated: stats.lastUpdated ? new Date(stats.lastUpdated).toISOString() : 'Never',
-      uptime: runtime(process.uptime())
+      uptime: runtimeStats.formatRuntime(process.uptime()),
+      memoryDetails: memory
     },
     api: {
       status: health.overall,
       lastCheck: health.lastCheck,
+      lastCheckDurationMs: health.lastCheckDurationMs,
+      runtimes: health.runtimes,
       endpoints: health.endpoints
     }
   });
 });
 
-// ✅ Hidden route for dashboard badges
 router.get('/endpoint-status', (req, res) => {
   const health = statusMonitor.getStatus();
-  res.json({
-    overall: health.overall,
-    lastCheck: health.lastCheck,
-    endpoints: health.endpoints
-  });
+  res.json({ overall: health.overall, lastCheck: health.lastCheck, runtimes: health.runtimes, endpoints: health.endpoints });
 });
 
-router.get('/health', (req, res) => {
-  const health = statusMonitor.getStatus();
-  if (health.overall === 'active') {
-    res.status(200).json({ status: 'OK' });
-  } else if (health.overall === 'degraded') {
-    res.status(207).json({ status: 'DEGRADED' });
-  } else {
-    res.status(503).json({ status: 'DOWN' });
-  }
+router.get('/health', async (req, res) => {
+  const result = await readiness();
+  if (result.ready) return res.status(200).json({ status: 'ACTIVE', ready: true });
+  return res.status(503).json({ status: 'OFFLINE', ready: false, error: result.error });
 });
 
 // Account lookup only returns data belonging to the supplied registered key.
@@ -171,4 +98,7 @@ router.get('/checkapikey', async (req, res) => {
   }
 });
 
+// Exposed for unit tests only.
+router._readiness = readiness;
+router._startTime = startTime;
 module.exports = router;

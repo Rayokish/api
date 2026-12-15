@@ -2,9 +2,11 @@ const axios = require('axios');
 const NodeCache = require('node-cache');
 
 // Shorter TTL (5 min) — downloader URLs expire fast
+const responseCacheMaxKeys = Math.max(100, Number(process.env.DOWNLOADER_CACHE_MAX_KEYS) || 200);
 const responseCache = new NodeCache({
     stdTTL: 300,
     checkperiod: 60,
+    maxKeys: responseCacheMaxKeys,
     useClones: false
 });
 
@@ -118,4 +120,4 @@ class ServiceManager {
 
 const serviceManager = new ServiceManager();
 
-module.exports = { serviceManager, responseCache };
+module.exports = { serviceManager, responseCache, responseCacheMaxKeys };

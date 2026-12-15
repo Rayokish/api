@@ -5,14 +5,17 @@ const assert = require('node:assert/strict');
 const os = require('node:os');
 const path = require('node:path');
 const fs = require('node:fs/promises');
-const { execFileSync } = require('node:child_process');
+const { execFileSync, spawn } = require('node:child_process');
 
 const testData = path.join(os.tmpdir(), `kish-api-test-${process.pid}-${Date.now()}`);
 process.env.DATA_DIR = testData;
+process.env.STATUS_FILE = path.join(testData, 'status.json');
 process.env.ADMIN_SECRET = 'test-admin-secret-only';
 process.env.FREE_DAILY_LIMIT = '1500';
 process.env.PREMIUM_DAILY_LIMIT = 'unlimited';
 const service = require('../services/apiKeyService');
+const runtimeStats = require('../services/runtimeStats');
+const { StatusMonitor } = require('../middleware/statusMonitor');
 const app = require('../server');
 const apiKeyAuth = require('../middleware/apiKeyAuth');
 let server;
@@ -35,6 +38,8 @@ before(async () => {
 });
 
 after(async () => {
+  require('../middleware/statusMonitor').stop();
+  await require('../services/runtimeStats').stop();
   if (server) await new Promise(resolve => server.close(resolve));
   await fs.rm(testData, { recursive: true, force: true });
 });
@@ -174,6 +179,121 @@ test('private loopback status probes do not consume customer quota', async () =>
   const result = await request(apiUrl, { headers: { 'X-Kish-Internal-Probe': apiKeyAuth.INTERNAL_PROBE_SECRET } });
   assert.equal(result.status, 200);
   assert.equal((await service.lookup(account.apikey)).used, 0);
+});
+
+test('internal probe headers cannot bypass auth without loopback and the secret', async () => {
+  for (const remoteAddress of ['127.0.0.1', '203.0.113.9']) {
+    let nextCalled = false;
+    const headers = remoteAddress === '203.0.113.9'
+      ? { 'x-kish-internal-probe': apiKeyAuth.INTERNAL_PROBE_SECRET }
+      : {};
+    const req = {
+      originalUrl: '/api/ephoto/text-effects', query: {}, ip: remoteAddress,
+      socket: { remoteAddress }, get(name) { return headers[name.toLowerCase()]; }
+    };
+    const res = {
+      statusCode: 200,
+      status(code) { this.statusCode = code; return this; },
+      json(body) { this.body = body; return this; }
+    };
+    await apiKeyAuth(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, false);
+    assert.equal(res.statusCode, 401);
+  }
+});
+
+test('public live and ready probes report process and local readiness without an API key', async () => {
+  const live = await request('/health/live');
+  assert.equal(live.status, 200);
+  assert.equal(live.body.status, 'ACTIVE');
+  const ready = await request('/health/ready');
+  assert.equal(ready.status, 200);
+  assert.equal(ready.body.status, 'ACTIVE');
+  assert.equal(ready.body.ready, true);
+});
+
+test('status contract retains dashboard fields and reports exact health states', async () => {
+  const statusMonitor = require('../middleware/statusMonitor');
+  await statusMonitor.checkAllEndpoints();
+  const registeredRoutes = statusMonitor.collectRoutes(app);
+  const monitoredPaths = new Set([...statusMonitor.endpoints.values()].map(endpoint => endpoint.path));
+  const unmonitoredApiRoutes = [...registeredRoutes].filter(route => route.startsWith('/api/') && !monitoredPaths.has(route));
+  assert.deepEqual(unmonitoredApiRoutes, [], 'Every API route should have an operational health entry');
+  for (const endpoint of statusMonitor.endpoints.values()) {
+    assert.ok(registeredRoutes.has(endpoint.path), `Expected monitored route ${endpoint.path} to be registered`);
+    assert.equal(endpoint.responseTime, null, 'Passive checks must not report a synthetic endpoint response time');
+    assert.ok(Number.isFinite(endpoint.checkDurationMs));
+  }
+  const status = await request('/status');
+  assert.equal(status.status, 200);
+  assert.ok('runtime' in status.body.server);
+  assert.ok('totalRequests' in status.body.server);
+  assert.ok('memory' in status.body.server);
+  for (const field of ['rss', 'heapUsed', 'heapTotal', 'external', 'arrayBuffers']) {
+    assert.ok(Number.isFinite(status.body.server.memoryDetails[field]), `memoryDetails.${field}`);
+  }
+  assert.ok(['ACTIVE', 'DEGRADED', 'OFFLINE', 'UNKNOWN'].includes(status.body.api.status));
+  for (const endpoint of Object.values(status.body.api.endpoints)) {
+    assert.ok(['ACTIVE', 'DEGRADED', 'OFFLINE', 'UNKNOWN'].includes(endpoint.status));
+  }
+});
+
+test('passive status monitor checks route registration without executing handlers or providers', async () => {
+  const express = require('express');
+  const mockApp = express();
+  let calls = 0;
+  mockApp.get('/api/mock-expensive', (req, res) => { calls++; res.json({ ok: true }); });
+  mockApp.locals.initialized = true;
+  const monitor = new StatusMonitor();
+  monitor.setApp(mockApp);
+  monitor.registerEndpoint('mock', '/api/mock-expensive');
+  await monitor.checkAllEndpoints();
+  assert.equal(calls, 0);
+  assert.equal(monitor.getStatus().overall, 'ACTIVE');
+  assert.equal(monitor.getStatus().endpoints.mock.registered, true);
+  assert.equal(monitor.getStatus().endpoints.mock.status, 'UNKNOWN');
+  assert.equal((await fetch(`${base}/api/mock-expensive`)).status, 401);
+});
+
+test('runtime metrics expose Node and container/process memory measurements', async () => {
+  const nodeCheck = await require('../services/runtimeHealth').checkRuntime('node');
+  assert.equal(nodeCheck.status, 'ACTIVE');
+  assert.match(nodeCheck.version, /^v\d+/);
+  const memory = await runtimeStats.getMemorySnapshot();
+  for (const field of ['rss', 'heapUsed', 'heapTotal', 'external', 'arrayBuffers']) assert.ok(Number.isFinite(memory[field]));
+});
+
+test('spoofed axios user-agent is counted while authenticated loopback probe traffic is skipped', async () => {
+  const beforeSpoof = (await runtimeStats.snapshot()).totalRequests;
+  const spoofed = await fetch(`${base}/counter-probe-test`, { headers: { 'User-Agent': 'axios-compatible-client' } });
+  assert.equal(spoofed.status, 404);
+  const afterSpoof = (await runtimeStats.snapshot()).totalRequests;
+  assert.equal(afterSpoof, beforeSpoof + 1);
+
+  const beforeProbe = afterSpoof;
+  const probe = await fetch(`${base}/api/internal-monitor-probe`, {
+    headers: { 'X-Kish-Internal-Probe': apiKeyAuth.INTERNAL_PROBE_SECRET }
+  });
+  assert.equal(probe.status, 404);
+  assert.equal((await runtimeStats.snapshot()).totalRequests, beforeProbe);
+});
+
+test('separate processes merge periodic request counts without losing increments', async () => {
+  const sharedFile = path.join(testData, 'shared-counter.json');
+  const script = "const s=require('./services/runtimeStats');for(let i=0;i<25;i++)s.increment();s.flush().catch(e=>{console.error(e);process.exitCode=1})";
+  const runWorker = () => new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, ['-e', script], {
+      cwd: path.join(__dirname, '..'),
+      env: { ...process.env, STATUS_FILE: sharedFile }
+    });
+    let stderr = '';
+    child.stderr.on('data', chunk => { stderr += chunk; });
+    child.once('error', reject);
+    child.once('close', code => code === 0 ? resolve() : reject(new Error(stderr || `counter child exited ${code}`)));
+  });
+  await Promise.all([runWorker(), runWorker(), runWorker(), runWorker()]);
+  const result = JSON.parse(await fs.readFile(sharedFile, 'utf8'));
+  assert.equal(result.totalRequests, 100);
 });
 
 test('UTC daily reset is applied before quota decisions', async () => {
