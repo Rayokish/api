@@ -399,9 +399,7 @@ statusMonitor.registerEndpoint('Fancy', '/api/tools/fancy', {
 });
 
 statusMonitor.registerEndpoint('Upload', '/api/tools/upload/health', {
-    testUrl: 'check',
-    paramName: 'q',
-    extraParams: { apikey: 'kish' }
+    configOnly: true
 });
 
 module.exports = statusMonitor;
