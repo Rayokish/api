@@ -43,26 +43,22 @@ class StatusMonitor {
         return `http://127.0.0.1:${port}`;
     }
 
-    // ✅ FIXED: handles video_url/download_url inside result too
     isSuccessfulResponse(data) {
         if (!data || typeof data !== 'object') return false;
         const result = data.result;
 
-        // Failure flags inside result
         if (result && typeof result === 'object') {
             if (result.success === false || result.error || result.status === 'error') return false;
         }
 
-        // Standard success + result
         if (data.success === true && result) return true;
-
-        // Top-level URLs
         if (data.success === true && (data.video_url || data.download_url)) return true;
         if (data.video || data.hd || data.sd) return true;
 
-        // ✅ URLs inside result (TikTok, Facebook, Instagram, YouTube)
+        // ✅ URLs inside result (Twitter video_urls array, TikTok, Instagram, Facebook, YouTube)
         if (data.success === true && result && (
             result.video_url ||
+            result.video_urls ||
             result.download_url ||
             result.video ||
             result.hd ||
@@ -246,34 +242,40 @@ class StatusMonitor {
 const statusMonitor = new StatusMonitor();
 
 // ============================================================
-// DOWNLOADER
+// DOWNLOADER — all with apikey so apiKeyAuth lets them through
 // ============================================================
 statusMonitor.registerEndpoint('YouTube MP3', '/api/download/ytmp3', {
     testUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-    requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg']
+    requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg'],
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('YouTube MP4', '/api/download/ytmp4', {
     testUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-    requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg']
+    requiredRuntimes: ['yt-dlp', 'deno', 'ffmpeg'],
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('TikTok', '/api/download/tiktok', {
-    testUrl: 'https://vt.tiktok.com/ZSGrUu6q1/'
+    testUrl: 'https://vt.tiktok.com/ZSGrUu6q1/',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Instagram', '/api/download/instagram', {
     testUrl: 'https://www.instagram.com/reel/C9bjQfRprHK',
-    requiredRuntimes: ['yt-dlp', 'python']
+    requiredRuntimes: ['yt-dlp', 'python'],
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Facebook', '/api/download/facebook', {
     testUrl: 'https://www.facebook.com/watch/?v=1011741882036945',
-    requiredRuntimes: ['yt-dlp', 'python']
+    requiredRuntimes: ['yt-dlp', 'python'],
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Twitter', '/api/download/twitter', {
-    testUrl: 'https://x.com/premierleague/status/2028994086254842054?s=20'
+    testUrl: 'https://x.com/premierleague/status/2028994086254842054?s=20',
+    extraParams: { apikey: 'kish' }
 });
 
 // ============================================================
@@ -398,7 +400,8 @@ statusMonitor.registerEndpoint('Fancy', '/api/tools/fancy', {
 
 statusMonitor.registerEndpoint('Upload', '/api/tools/upload/health', {
     testUrl: 'check',
-    paramName: 'q'
+    paramName: 'q',
+    extraParams: { apikey: 'kish' }
 });
 
 module.exports = statusMonitor;
