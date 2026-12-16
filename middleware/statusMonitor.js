@@ -13,7 +13,6 @@ class StatusMonitor {
         this.overallStatus = 'OFFLINE';
         this.lastCheck = null;
         this.isChecking = false;
-        this.app = null;
         this.interval = null;
         this.runtimes = {};
     }
@@ -23,6 +22,7 @@ class StatusMonitor {
             path: routePath,
             testUrl: options.testUrl || null,
             paramName: options.paramName || 'url',
+            extraParams: options.extraParams || {},
             requiredRuntimes: options.requiredRuntimes || [],
             requiredConfig: options.requiredConfig || [],
             configOnly: options.configOnly || false,
@@ -31,10 +31,6 @@ class StatusMonitor {
             responseTime: null,
             error: 'Health check has not completed'
         });
-    }
-
-    setApp(app) {
-        this.app = app;
     }
 
     getBaseURL() {
@@ -76,7 +72,12 @@ class StatusMonitor {
                 return false;
             }
 
-            const query = { [endpoint.paramName]: endpoint.testUrl };
+            // ✅ Merge extraParams (apikey, etc.) into the query
+            const query = {
+                ...(endpoint.extraParams || {}),
+                [endpoint.paramName]: endpoint.testUrl
+            };
+
             const response = await axios.get(`${baseURL}${endpoint.path}`, {
                 params: query,
                 timeout: REQUEST_TIMEOUT_MS,
@@ -138,7 +139,7 @@ class StatusMonitor {
                         return false;
                     }
 
-                    // 2. Check required config (env vars)
+                    // 2. Check required config
                     const missingConfig = endpoint.requiredConfig.find(
                         key => !String(process.env[key] || '').trim()
                     );
@@ -149,7 +150,7 @@ class StatusMonitor {
                         return false;
                     }
 
-                    // 3. Config-only endpoints → mark active without real call
+                    // 3. Config-only endpoints → active without real call
                     if (endpoint.configOnly) {
                         endpoint.status = 'ACTIVE';
                         endpoint.error = null;
@@ -257,30 +258,35 @@ statusMonitor.registerEndpoint('Twitter', '/api/download/twitter', {
 });
 
 // ============================================================
-// EPHOTO360
+// EPHOTO360 — real checks with apikey
 // ============================================================
 statusMonitor.registerEndpoint('3D Comic', '/api/ephoto/text-effect/comic-3d', {
     testUrl: 'KISH',
-    paramName: 'text'
+    paramName: 'text',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Dragon Ball', '/api/ephoto/text-effect/dragon-ball', {
     testUrl: 'KISH',
-    paramName: 'text'
+    paramName: 'text',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Silver 3D', '/api/ephoto/text-effect/silver-3d', {
     testUrl: 'KISH',
-    paramName: 'text'
+    paramName: 'text',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorful-neon', {
     testUrl: 'KISH',
-    paramName: 'text'
+    paramName: 'text',
+    extraParams: { apikey: 'kish' }
 });
 
 // ============================================================
-// AI (CONFIG-ONLY → 0 QUOTA USED)
+// AI — Gemini endpoints are config-only (0 quota)
+// DarkGo is real-checked (DuckDuckGo, no Gemini quota)
 // ============================================================
 statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', {
     configOnly: true,
@@ -303,7 +309,9 @@ statusMonitor.registerEndpoint('Kish Vision', '/api/ai/vision', {
 });
 
 statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/darkgo', {
-    configOnly: true
+    testUrl: 'What is the capital of France',
+    paramName: 'q',
+    extraParams: { apikey: 'kish' }
 });
 
 // ============================================================
@@ -311,52 +319,69 @@ statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/darkgo', {
 // ============================================================
 statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', {
     testUrl: 'Kish Tech',
-    paramName: 'query'
+    paramName: 'query',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Remove Bg', '/api/tools/removebg', {
-    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg'
+    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Image Upscaler', '/api/tools/imageupscaler', {
-    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg'
+    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Photo Editor', '/api/tools/photoeditor', {
     testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
-    paramName: 'url'
+    paramName: 'url',
+    extraParams: { apikey: 'kish', prompt: 'enhance' }
 });
 
 statusMonitor.registerEndpoint('OCR', '/api/tools/ocr', {
-    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg'
+    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Create Pdf', '/api/tools/topdf', {
     testUrl: 'Kish Tech',
-    paramName: 'query'
+    paramName: 'query',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Dns Checker', '/api/tools/dns-check', {
     testUrl: 'google.com',
-    paramName: 'domain'
+    paramName: 'domain',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Http Headers', '/api/tools/http-headers', {
-    testUrl: 'https://api.kishtech.co.ke'
+    testUrl: 'https://api.kishtech.co.ke',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Server Check', '/api/tools/server-check', {
-    testUrl: 'https://api.kishtech.co.ke'
+    testUrl: 'https://api.kishtech.co.ke',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Carbon', '/api/tools/carbon', {
     testUrl: 'console.log(1)',
-    paramName: 'code'
+    paramName: 'code',
+    extraParams: { apikey: 'kish' }
 });
 
 statusMonitor.registerEndpoint('Fancy', '/api/tools/fancy', {
     testUrl: 'Kish Tech',
-    paramName: 'text'
+    paramName: 'text',
+    extraParams: { apikey: 'kish' }
+});
+
+// Upload — tracked via the /upload/health GET route
+statusMonitor.registerEndpoint('Upload', '/api/tools/upload/health', {
+    testUrl: 'check',
+    paramName: 'q'
 });
 
 module.exports = statusMonitor;
