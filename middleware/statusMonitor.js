@@ -11,6 +11,18 @@ const CHECK_INTERVAL_MS = Math.max(
     Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 30 * 60 * 1000
 );
 
+// Delay initial sweep so cold-start bootstrap / incoming requests settle first
+const INITIAL_CHECK_DELAY_MS = Math.max(
+    0,
+    Number(process.env.HEALTH_CHECK_INITIAL_DELAY_MS) || 15000
+);
+
+// Max endpoints probed simultaneously (prevents memory spikes / OOM on 512MB)
+const BATCH_SIZE = Math.max(
+    1,
+    Number(process.env.HEALTH_CHECK_BATCH_SIZE) || 4
+);
+
 const REQUEST_TIMEOUT_MS = 30000;
 const API_KEY = process.env.HEALTH_CHECK_API_KEY || 'kish';
 
@@ -22,6 +34,7 @@ class StatusMonitor {
         this.lastCheckDurationMs = null;
         this.isChecking = false;
         this.interval = null;
+        this.initialTimeout = null;
         this.runtimes = {};
         this.app = null;
     }
@@ -197,6 +210,46 @@ class StatusMonitor {
         }
     }
 
+    async checkSingleEndpoint(name) {
+        const endpoint = this.endpoints.get(name);
+
+        const missingRuntime = endpoint.requiredRuntimes.find(
+            runtime => this.runtimes[runtime]?.status !== 'ACTIVE'
+        );
+
+        if (missingRuntime) {
+            endpoint.status = 'OFFLINE';
+            endpoint.error =
+                this.runtimes[missingRuntime]?.error ||
+                `${missingRuntime} unavailable`;
+            endpoint.lastCheck = new Date();
+            endpoint.responseTime = null;
+            return false;
+        }
+
+        const missingConfig = endpoint.requiredConfig.find(
+            key => !String(process.env[key] || '').trim()
+        );
+
+        if (missingConfig) {
+            endpoint.status = 'OFFLINE';
+            endpoint.error = `Missing configuration: ${missingConfig}`;
+            endpoint.lastCheck = new Date();
+            endpoint.responseTime = null;
+            return false;
+        }
+
+        if (endpoint.configOnly) {
+            endpoint.status = 'ACTIVE';
+            endpoint.error = null;
+            endpoint.lastCheck = new Date();
+            endpoint.responseTime = 0;
+            return true;
+        }
+
+        return this.checkEndpoint(name, endpoint);
+    }
+
     async checkAllEndpoints() {
         if (this.isChecking) {
             return false;
@@ -216,49 +269,17 @@ class StatusMonitor {
 
             this.runtimes = await runtimeHealth.checkRuntimes(runtimeNames);
 
-            const checks = [];
+            const names = [...this.endpoints.keys()];
+            const results = [];
 
-            for (const [name, endpoint] of this.endpoints) {
-                checks.push((async () => {
-                    const missingRuntime = endpoint.requiredRuntimes.find(
-                        runtime => this.runtimes[runtime]?.status !== 'ACTIVE'
-                    );
-
-                    if (missingRuntime) {
-                        endpoint.status = 'OFFLINE';
-                        endpoint.error =
-                            this.runtimes[missingRuntime]?.error ||
-                            `${missingRuntime} unavailable`;
-                        endpoint.lastCheck = new Date();
-                        endpoint.responseTime = null;
-                        return false;
-                    }
-
-                    const missingConfig = endpoint.requiredConfig.find(
-                        key => !String(process.env[key] || '').trim()
-                    );
-
-                    if (missingConfig) {
-                        endpoint.status = 'OFFLINE';
-                        endpoint.error = `Missing configuration: ${missingConfig}`;
-                        endpoint.lastCheck = new Date();
-                        endpoint.responseTime = null;
-                        return false;
-                    }
-
-                    if (endpoint.configOnly) {
-                        endpoint.status = 'ACTIVE';
-                        endpoint.error = null;
-                        endpoint.lastCheck = new Date();
-                        endpoint.responseTime = 0;
-                        return true;
-                    }
-
-                    return this.checkEndpoint(name, endpoint);
-                })());
+            // Process endpoints in small batches to avoid memory spikes
+            for (let i = 0; i < names.length; i += BATCH_SIZE) {
+                const batch = names.slice(i, i + BATCH_SIZE);
+                const batchResults = await Promise.all(
+                    batch.map(name => this.checkSingleEndpoint(name))
+                );
+                results.push(...batchResults);
             }
-
-            const results = await Promise.all(checks);
 
             const activeCount = results.filter(Boolean).length;
             const total = this.endpoints.size;
@@ -295,13 +316,23 @@ class StatusMonitor {
     }
 
     start() {
-        if (this.interval) {
+        if (this.interval || this.initialTimeout) {
             return;
         }
 
-        this.checkAllEndpoints().catch(error => {
-            console.error('[Health] Initial check failed:', error.message);
-        });
+        const runInitial = () => {
+            this.initialTimeout = null;
+            this.checkAllEndpoints().catch(error => {
+                console.error('[Health] Initial check failed:', error.message);
+            });
+        };
+
+        if (INITIAL_CHECK_DELAY_MS > 0) {
+            this.initialTimeout = setTimeout(runInitial, INITIAL_CHECK_DELAY_MS);
+            this.initialTimeout.unref?.();
+        } else {
+            runInitial();
+        }
 
         this.interval = setInterval(() => {
             this.checkAllEndpoints().catch(error => {
@@ -313,6 +344,11 @@ class StatusMonitor {
     }
 
     stop() {
+        if (this.initialTimeout) {
+            clearTimeout(this.initialTimeout);
+            this.initialTimeout = null;
+        }
+
         if (this.interval) {
             clearInterval(this.interval);
         }
