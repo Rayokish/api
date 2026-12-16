@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>KISH API | FILE UPLOADER</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Kish File Uploader - Easily upload files with a user-friendly interface. Supports all file types.">
+    <meta property="og:title" content="Kish File Uploader">
+    <meta property="og:description" content="Upload files quickly and easily with Kish. Supports all file types.">
+    <meta property="og:image" content="https://telegra.ph/file/a2404cf4912a775f17164.jpg">
+    <meta property="og:url" content="https://api.kishtech.co.ke/upload">
+    <link href="https://telegra.ph/file/a2404cf4912a775f17164.jpg" rel="icon">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/particles.js/2.0.0/particles.min.js"></script>
+    <style>
+        :root {
+            --primary: #00ff88;
+            --secondary: #00cc66;
+            --accent: #00ffcc;
+            --dark: #0a0a1a;
+            --light: #ffffff;
+            --highlight: #00ffaa;
+            --sidebar-width: 280px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { overflow-x: hidden; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+        *, *::before, *::after { -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--dark);
+            color: var(--light);
+            margin: 0; padding: 0;
+            min-height: 100vh;
+            display: flex;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        #particles-js {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: -1;
+            background: radial-gradient(circle at center, rgba(0, 30, 20, 0.9) 0%, var(--dark) 100%);
+        }
+
+        .sidebar {
+            width: var(--sidebar-width);
+            background: rgba(10, 10, 30, 0.95);
+            backdrop-filter: blur(10px);
+            border-right: 1px solid rgba(0, 255, 136, 0.2);
+            border-radius: 0 15px 15px 0;
+            height: 100vh;
+            position: fixed;
+            z-index: 1000;
+            overflow-y: auto;
+            padding-bottom: 80px;
+            scrollbar-width: none;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease, backdrop-filter 0.3s ease;
+            will-change: transform;
+            overscroll-behavior: contain;
+        }
+        .sidebar.active { transform: translateX(0); }
+        .sidebar.closed { transform: translateX(-100%); }
+        .sidebar::-webkit-scrollbar { width: 0; }
+
+        .sidebar-close {
+            position: absolute; top: 15px; right: 15px;
+            color: var(--light); font-size: 1.5rem; cursor: pointer;
+            transition: all 0.3s ease; z-index: 1001; display: block !important;
+        }
+        .sidebar-close:hover { color: var(--primary); transform: rotate(90deg); }
+
+        .profile { padding: 30px 20px 20px; display: flex; align-items: center; border-bottom: 1px solid rgba(0, 255, 136, 0.2); }
+        .profile-img { width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--primary); object-fit: cover; aspect-ratio: 1; overflow: hidden; margin-right: 15px; transition: all 0.3s ease; }
+        .profile-img:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+        .profile-info h5 { margin: 0; color: var(--light); font-size: 1rem; }
+        .profile-info p { margin: 0; color: rgba(255, 255, 255, 0.6); font-size: 0.8rem; }
+
+        .nav-menu { padding: 20px 0; }
+        .nav-item { display: flex; align-items: center; padding: 12px 20px; color: rgba(255, 255, 255, 0.8); text-decoration: none; transition: all 0.3s ease; position: relative; overflow: hidden; }
+        .nav-item:hover { color: var(--light); background: rgba(0, 255, 136, 0.1); }
+        .nav-item.active { color: var(--primary); background: rgba(0, 255, 136, 0.2); }
+        .nav-item i { font-size: 1.2rem; margin-right: 10px; width: 24px; text-align: center; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .nav-item::before { content: ""; position: absolute; top: 0; left: 0; width: 3px; height: 100%; background: var(--primary); transform: scaleY(0); transition: transform 0.3s ease; }
+        .nav-item:hover::before { transform: scaleY(1); }
+
+        .main-content { margin-left: 0; flex: 1; padding-top: 70px; transition: all 0.3s ease; width: 100%; }
+
+        .page-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.7); backdrop-filter: blur(5px); z-index: 999; opacity: 0; visibility: hidden; transition: all 0.3s ease; }
+        .page-overlay.active { opacity: 1; visibility: visible; }
+
+        .top-nav { position: fixed; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: center; padding: 15px 20px; background: rgba(10, 10, 30, 0.95); backdrop-filter: blur(10px); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3); border-radius: 0 0 25px 25px; z-index: 900; }
+
+        .menu-toggle { font-size: 1.5rem; color: var(--primary); cursor: pointer; transition: all 0.3s ease; }
+        .menu-toggle:hover { color: var(--primary); }
+
+        .nav-left { display: flex; align-items: center; gap: 10px; }
+        .nav-logo { width: 25px; height: 25px; border-radius: 50%; border: 2px solid var(--primary); object-fit: cover; transition: all 0.3s ease; aspect-ratio: 1; overflow: hidden; }
+        .nav-logo:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+
+        .nav-right { display: flex; align-items: center; }
+        .profile-dropdown { position: relative; }
+        .profile-toggle { background: none; border: none; color: var(--primary); font-size: 1.6rem; cursor: pointer; transition: all 0.3s ease; padding: 5px; }
+        .profile-toggle:hover { color: var(--primary); }
+
+        .profile-menu { position: absolute; top: 100%; right: 0; background: rgba(20, 20, 40, 0.95); border: 1px solid rgba(0, 255, 136, 0.2); border-radius: 10px; min-width: 160px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3); opacity: 0; visibility: hidden; transform: translateY(5px); transition: all 0.3s ease; z-index: 1001; overflow: hidden; }
+        .profile-menu.active { opacity: 1; visibility: visible; transform: translateY(0); }
+
+        .profile-menu-item { display: flex; align-items: center; gap: 10px; padding: 12px 16px; color: rgba(255, 255, 255, 0.8); text-decoration: none; transition: all 0.3s ease; font-size: 0.9rem; }
+        .profile-menu-item:hover { background: rgba(0, 255, 136, 0.1); color: var(--primary); }
+        .profile-menu-item i { width: 16px; text-align: center; }
+
+        .page-title { font-size: 1.2rem; color: var(--light); margin: 0; display: flex; align-items: center; }
+        .page-title img { width: 30px; height: 30px; border-radius: 50%; margin-right: 10px; aspect-ratio: 1; overflow: hidden; object-fit: cover; }
+
+        .dashboard-section { background: rgba(20, 20, 40, 0.6); border-radius: 15px; padding: 20px; margin: 20px; box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2); }
+
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid rgba(0, 255, 136, 0.2); }
+
+        .section-title { font-size: 1.2rem; color: var(--primary); margin: 0; display: flex; align-items: center; }
+        .section-title i { margin-right: 10px; }
+
+        @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0.4); } 70% { box-shadow: 0 0 0 15px rgba(0, 255, 136, 0); } 100% { box-shadow: 0 0 0 0 rgba(0, 255, 136, 0); } }
+        @keyframes scanline { 0% { left: -100%; } 100% { left: 100%; } }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+        .upload-container { max-width: 500px; margin: 0 auto; text-align: center; }
+        .upload-header { display: flex; flex-direction: column; align-items: center; margin-bottom: 20px; }
+
+        .upload-logo { width: 80px; height: 80px; border-radius: 50%; border: 2px solid var(--primary); object-fit: cover; margin-bottom: 15px; transition: all 0.3s ease; }
+        .upload-logo:hover { transform: scale(1.05); box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+
+        .upload-title {
+            margin: 0 0 15px 0; font-size: 28px;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            -webkit-background-clip: text; background-clip: text; color: transparent;
+            letter-spacing: 1px;
+        }
+
+        .tagline { color: rgba(255, 255, 255, 0.8); font-size: 14px; margin-bottom: 25px; position: relative; display: inline-block; overflow: hidden; height: 20px; }
+        .tagline::after { content: ""; position: absolute; bottom: -8px; left: 0; width: 100%; height: 2px; background: linear-gradient(90deg, var(--primary), var(--accent)); transform: scaleX(0); transform-origin: left; transition: transform 0.5s ease; }
+        .tagline:hover::after { transform: scaleX(1); }
+
+        .scanline-el { position: absolute; top: 0; left: -100%; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(0, 255, 136, 0.3), transparent); animation: scanline 3s linear infinite; }
+
+        .upload-area {
+            border: 2px dashed rgba(0, 255, 136, 0.3);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-area:hover { border-color: var(--primary); background: rgba(20, 20, 40, 0.5); }
+        .upload-area.active { border-color: var(--primary); background: rgba(20, 20, 40, 0.7); }
+
+        .upload-icon { font-size: 40px; color: var(--primary); margin-bottom: 15px; }
+        .upload-text { font-size: 16px; margin-bottom: 10px; height: 24px; overflow: hidden; position: relative; }
+        .typing-text { display: inline-block; position: relative; }
+        .typing-text::after { content: "|"; position: absolute; right: -5px; animation: blink 0.7s infinite; }
+
+        .file-input { display: none; }
+        .file-info { margin-top: 10px; font-size: 14px; color: rgba(255, 255, 255, 0.7); }
+
+        .upload-btn {
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            color: var(--dark);
+            border: none;
+            border-radius: 12px;
+            padding: 12px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 5px 15px rgba(0, 255, 136, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-top: 15px;
+            position: relative;
+            overflow: hidden;
+        }
+        .upload-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0, 255, 136, 0.4); background: linear-gradient(135deg, var(--secondary), var(--primary)); }
+        .upload-btn:active { transform: translateY(0); }
+        .upload-btn::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent); transform: translateX(-100%); transition: transform 0.6s ease; }
+        .upload-btn:hover::after { transform: translateX(100%); }
+
+        .features { margin: 25px 0; text-align: left; }
+        .feature { display: flex; align-items: center; margin-bottom: 10px; font-size: 14px; }
+        .feature i { color: var(--primary); margin-right: 10px; font-size: 16px; }
+
+        .pulse-animation { animation: pulse 2s infinite; }
+
+        .footer { text-align: center; padding: 25px 20px; color: rgba(255, 255, 255, 0.5); font-size: 0.85rem; border-top: 1px solid rgba(0, 255, 136, 0.1); margin-top: 40px; letter-spacing: 0.3px; border-radius: 25px 25px 0 0; }
+        .footer p { margin: 0; }
+        .footer a { color: var(--primary); text-decoration: none; transition: all 0.3s ease; }
+        .footer a:hover { text-decoration: underline; filter: brightness(1.2); }
+
+        .nav-submenu { display: none; flex-direction: column; padding-left: 0; overflow: hidden; transition: all 0.3s ease; }
+        .nav-submenu.open { display: flex; }
+        .nav-submenu a { color: rgba(255,255,255,0.5); text-decoration: none; font-size: 0.8rem; padding: 6px 15px 6px 45px; transition: color 0.2s; display: flex; align-items: center; gap: 6px; }
+        .nav-submenu a:hover { color: var(--primary); }
+        .nav-submenu a i { font-size: 0.65rem; background: linear-gradient(135deg, var(--primary), var(--secondary)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+        .nav-dropdown-toggle { cursor: pointer; user-select: none; display: flex; align-items: center; }
+        .nav-dropdown-toggle .fa-chevron-down { margin-left: auto; font-size: 0.7rem; transition: transform 0.3s ease; margin-right: 5px; color: rgba(255,255,255,0.4); }
+        .nav-dropdown-toggle.open .fa-chevron-down { transform: rotate(180deg); }
+
+        @keyframes heartbeat { 0%, 100% { transform: scale(1); } 14% { transform: scale(1.3); } 28% { transform: scale(1); } 42% { transform: scale(1.3); } 70% { transform: scale(1); } }
+        @keyframes heartColorCycle { 0% { color: #f472b6; } 16% { color: #4ade80; } 33% { color: #60a5fa; } 50% { color: #c084fc; } 66% { color: #ef4444; } 83% { color: #facc15; } 100% { color: #f472b6; } }
+        .heart-beat { display: inline-block; animation: heartbeat 1.5s ease-in-out infinite, heartColorCycle 6s linear infinite; font-size: 1em; }
+
+        @media (min-width: 992px) {
+            .main-content { margin-left: var(--sidebar-width); }
+            .sidebar { transform: translateX(0); }
+            .menu-toggle { display: none; }
+            .sidebar.closed ~ .main-content { margin-left: 0; }
+            .sidebar.closed ~ .main-content .menu-toggle { display: block; }
+            .page-overlay { display: none !important; }
+        }
+
+        body.sidebar-open { overflow: hidden; }
+
+        @media (max-width: 600px) {
+            .upload-container { padding: 0; }
+            .upload-title { font-size: 24px; }
+            .upload-area { padding: 20px; }
+            .upload-btn { padding: 10px 20px; font-size: 14px; }
+        }
+
+        @media (max-width: 768px) {
+            .sidebar, .page-overlay, .top-nav {
+                backdrop-filter: none !important;
+                -webkit-backdrop-filter: none !important;
+            }
+            #particles-js { display: none !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="particles-js"></div>
+    <div class="page-overlay"></div>
+
+    <div class="sidebar">
+        <div class="sidebar-close">&times;</div>
+        <div class="profile">
+            <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish" class="profile-img">
+            <div class="profile-info">
+                <h5>Kish API</h5>
+                <p>Made with love 🌍</p>
+            </div>
+        </div>
+
+        <div class="nav-menu">
+            <a href="/" class="nav-item"><i class="fas fa-tachometer-alt"></i><span>Home</span></a>
+            <a href="/ai" class="nav-item"><i class="fas fa-robot"></i><span>AI</span></a>
+            <a href="/tools" class="nav-item active"><i class="fas fa-tools"></i><span>Tools</span></a>
+            <a href="/anime" class="nav-item"><i class="fas fa-star"></i><span>Anime</span></a>
+            <a href="/search" class="nav-item"><i class="fas fa-search"></i><span>Search</span></a>
+            <a href="/sports" class="nav-item nav-dropdown-toggle" data-target="sports">
+                <i class="fas fa-futbol"></i><span>Sports</span><i class="fas fa-chevron-down"></i>
+            </a>
+            <div class="nav-submenu sports-submenu">
+                <a href="/sports/"><i class="fas fa-th"></i> All</a>
+                <a href="/sports/#sports-football"><i class="fas fa-chevron-right"></i> Football</a>
+                <a href="/sports/#sports-basketball"><i class="fas fa-chevron-right"></i> Basketball</a>
+                <a href="/sports/#sports-livestream"><i class="fas fa-chevron-right"></i> Live Stream</a>
+            </div>
+            <a href="/stalker" class="nav-item"><i class="fas fa-globe"></i><span>Stalker</span></a>
+            <a href="/checker" class="nav-item"><i class="fas fa-key"></i><span>Checker</span></a>
+            <a href="/tempgen" class="nav-item nav-dropdown-toggle" data-target="tempgen">
+                <i class="fas fa-envelope"></i><span>TempGen</span><i class="fas fa-chevron-down"></i>
+            </a>
+            <div class="nav-submenu tempgen-submenu">
+                <a href="/tempgen/"><i class="fas fa-th"></i> All</a>
+                <a href="/tempgen/#tempgen-v1"><i class="fas fa-chevron-right"></i> TempMail v1</a>
+                <a href="/tempgen/#tempgen-v2"><i class="fas fa-chevron-right"></i> TempMail v2</a>
+                <a href="/tempgen/#tempgen-sms"><i class="fas fa-chevron-right"></i> TempNumber</a>
+            </div>
+            <a href="/shortener" class="nav-item"><i class="fas fa-link"></i><span>Shortener</span></a>
+            <a href="#" class="nav-item nav-dropdown-toggle" data-target="ephoto">
+                <i class="fas fa-image"></i><span>Ephoto360</span><i class="fas fa-chevron-down"></i>
+            </a>
+            <div class="nav-submenu ephoto-submenu">
+                <a href="/ephoto"><i class="fas fa-th"></i> All Effects</a>
+                <a href="/ephoto#ep-single-text"><i class="fas fa-chevron-right"></i> Single Text</a>
+                <a href="/ephoto#ep-double-text"><i class="fas fa-chevron-right"></i> Double Text</a>
+                <a href="/ephoto#ep-triple-text"><i class="fas fa-chevron-right"></i> Triple Text</a>
+            </div>
+            <a href="/downloader" class="nav-item"><i class="fas fa-download"></i><span>Downloader</span></a>
+            <a href="/docs" class="nav-item"><i class="fas fa-book"></i><span>Documentation</span></a>
+            <a href="/changelog" class="nav-item"><i class="fas fa-history"></i><span>Api Changelog</span></a>
+            <a href="/contact" class="nav-item"><i class="fas fa-id-card"></i><span>Pricing/Contact</span></a>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-nav">
+            <div class="nav-left">
+                <div class="menu-toggle"><i class="fas fa-bars"></i></div>
+                <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish API Logo" class="nav-logo">
+                <h2 class="page-title">KISH APIs</h2>
+            </div>
+            <div class="nav-right">
+                <div class="profile-dropdown">
+                    <button class="profile-toggle" id="profileToggle">
+                        <i class="fas fa-user-circle"></i>
+                    </button>
+                    <div class="profile-menu" id="profileMenu">
+                        <a href="#" class="profile-menu-item" onclick="event.preventDefault();alert('Feature not yet available')"><i class="fas fa-user-plus"></i> Sign Up</a>
+                        <a href="#" class="profile-menu-item" onclick="event.preventDefault();alert('Feature not yet available')"><i class="fas fa-sign-in-alt"></i> Login</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="dashboard-section">
+            <div class="section-header">
+                <h3 class="section-title"><i class="fas fa-cloud-upload-alt"></i> File Uploader</h3>
+            </div>
+
+            <div class="upload-container">
+                <div class="upload-header">
+                    <img src="https://telegra.ph/file/a2404cf4912a775f17164.jpg" alt="Kish Tech" class="upload-logo">
+                    <h1 class="upload-title">FREE FILE UPLOADER</h1>
+                    <div class="tagline">
+                        <span id="dynamic-tagline">Fast & Secure Cloud Storage</span>
+                        <div class="scanline-el"></div>
+                    </div>
+                </div>
+
+                <form id="upload-form" enctype="multipart/form-data">
+                    <div class="upload-area" id="drop-area">
+                        <div class="upload-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+                        <div class="upload-text"><span id="typing-text" class="typing-text"></span></div>
+                        <input type="file" id="file" name="file" class="file-input">
+                        <div class="file-info" id="file-info"></div>
+                    </div>
+
+                    <button type="submit" class="upload-btn pulse-animation">
+                        <i class="fas fa-upload"></i> UPLOAD FILE
+                    </button>
+                </form>
+
+                <div class="features">
+                    <div class="feature"><i class="fas fa-check-circle"></i><span>Upload files up to 50MB</span></div>
+                    <div class="feature"><i class="fas fa-check-circle"></i><span>No expiration - Files stay forever</span></div>
+                    <div class="feature"><i class="fas fa-check-circle"></i><span>Supports all file types except (.exe, .scr, .cpl, .jar)</span></div>
+                </div>
+                <div style="margin-top: 20px; text-align: center;">
+                    <a href="/docs#file-upload" style="display: inline-flex; align-items: center; gap: 8px; color: var(--primary); text-decoration: none; font-size: 0.95rem; padding: 10px 20px; border: 1px solid rgba(0, 255, 136, 0.3); border-radius: 10px; background: rgba(0, 255, 136, 0.05); transition: all 0.3s ease;">
+                        <i class="fas fa-book"></i> Read Docs — File Upload API
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>&copy; 2024-<script>document.write(new Date().getFullYear())</script> <a href="/" target="_blank">Kish Tech</a> | Made with <span class="heart-beat">&hearts;</span></p>
+        </div>
+    </div>
+
+    <script>
+    particlesJS("particles-js", {
+        particles: {
+            number: { value: 40, density: { enable: true, value_area: 800 } },
+            color: { value: "#00ff88" },
+            shape: { type: "circle", stroke: { width: 0, color: "#000000" } },
+            opacity: { value: 0.5, random: true },
+            size: { value: 3, random: true },
+            line_linked: { enable: true, distance: 150, color: "#00ff88", opacity: 0.3, width: 1 },
+            move: { enable: true, speed: 2, direction: "none", random: true, out_mode: "out" }
+        },
+        interactivity: {
+            detect_on: "canvas",
+            events: { onhover: { enable: true, mode: "grab" }, onclick: { enable: true, mode: "push" }, resize: true },
+            modes: { grab: { distance: 140, line_linked: { opacity: 0.5 } }, push: { particles_nb: 4 } }
+        },
+        retina_detect: true
+    });
+
+    const menuToggle = document.querySelector('.menu-toggle');
+    const sidebar = document.querySelector('.sidebar');
+    const sidebarClose = document.querySelector('.sidebar-close');
+    const pageOverlay = document.querySelector('.page-overlay');
+
+    function openSidebar() {
+        sidebar.classList.add('active');
+        sidebar.classList.remove('closed');
+        if (window.innerWidth < 992) {
+            pageOverlay.classList.add('active');
+            document.body.classList.add('sidebar-open');
+        }
+    }
+
+    function closeSidebar() {
+        if (window.innerWidth < 992) {
+            sidebar.classList.remove('active');
+            pageOverlay.classList.remove('active');
+            document.body.classList.remove('sidebar-open');
+        } else {
+            sidebar.classList.add('closed');
+            sidebar.classList.remove('active');
+        }
+    }
+
+    menuToggle.addEventListener('click', openSidebar);
+    sidebarClose.addEventListener('click', closeSidebar);
+    pageOverlay.addEventListener('click', closeSidebar);
+    window.addEventListener('resize', function () {
+        pageOverlay.classList.remove('active');
+        document.body.classList.remove('sidebar-open');
+        if (window.innerWidth < 992) {
+            sidebar.classList.remove('active');
+            sidebar.classList.remove('closed');
+        } else {
+            sidebar.classList.remove('closed');
+            sidebar.classList.remove('active');
+        }
+    });
+
+    const profileToggle = document.getElementById('profileToggle');
+    const profileMenu = document.getElementById('profileMenu');
+    profileToggle.addEventListener('click', () => profileMenu.classList.toggle('active'));
+    document.addEventListener('click', (e) => {
+        if (!e.target.closest('.profile-dropdown')) profileMenu.classList.remove('active');
+    });
+
+    // Typing animation
+    const phrases = [
+        "Drag & Drop files here",
+        "Click to browse your files",
+        "Supports most file types",
+        "50MB maximum file size",
+        "Files never expire"
+    ];
+    const typingElement = document.getElementById('typing-text');
+    let phraseIndex = 0, charIndex = 0, isDeleting = false, isEnd = false;
+
+    function typeText() {
+        const currentPhrase = phrases[phraseIndex];
+        if (isDeleting) {
+            typingElement.textContent = currentPhrase.substring(0, charIndex - 1);
+            charIndex--;
+        } else {
+            typingElement.textContent = currentPhrase.substring(0, charIndex + 1);
+            charIndex++;
+        }
+        if (!isDeleting && charIndex === currentPhrase.length) {
+            isEnd = true;
+            setTimeout(() => { isDeleting = true; typeText(); }, 1500);
+        } else if (isDeleting && charIndex === 0) {
+            isDeleting = false;
+            phraseIndex = (phraseIndex + 1) % phrases.length;
+            setTimeout(typeText, 500);
+        } else {
+            const speed = isDeleting ? 50 : isEnd ? 100 : 150;
+            setTimeout(typeText, speed);
+        }
+        isEnd = false;
+    }
+    setTimeout(typeText, 1000);
+
+    // Tagline rotation
+    const taglineTexts = [
+        "Fast & Secure Cloud Storage",
+        "Military-Grade Encryption",
+        "Instant File Sharing",
+        "No Expiration Dates",
+        "Anonymous Uploads"
+    ];
+    const taglineElement = document.getElementById('dynamic-tagline');
+    let taglineIndex = 0;
+
+    function rotateTagline() {
+        taglineIndex = (taglineIndex + 1) % taglineTexts.length;
+        taglineElement.style.opacity = 0;
+        setTimeout(() => {
+            taglineElement.textContent = taglineTexts[taglineIndex];
+            taglineElement.style.opacity = 1;
+        }, 500);
+        setTimeout(rotateTagline, 3000);
+    }
+    setTimeout(rotateTagline, 3000);
+
+    const dropArea = document.getElementById('drop-area');
+    const fileInput = document.getElementById('file');
+    const fileInfo = document.getElementById('file-info');
+    const uploadForm = document.getElementById('upload-form');
+
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, preventDefaults, false);
+        document.body.addEventListener(eventName, preventDefaults, false);
+    });
+
+    function preventDefaults(e) {
+        e.preventDefault();
+        e.stopPropagation();
+    }
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+        dropArea.addEventListener(eventName, highlight, false);
+    });
+    ['dragleave', 'drop'].forEach(eventName => {
+        dropArea.addEventListener(eventName, unhighlight, false);
+    });
+
+    function highlight() { dropArea.classList.add('active'); }
+    function unhighlight() { dropArea.classList.remove('active'); }
+
+    dropArea.addEventListener('drop', handleDrop, false);
+    function handleDrop(e) {
+        const dt = e.dataTransfer;
+        handleFiles(dt.files);
+    }
+
+    dropArea.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', function () { handleFiles(this.files); });
+
+    function handleFiles(files) {
+        if (files.length > 0) {
+            const file = files[0];
+            fileInfo.innerHTML = `
+                <strong>Selected file:</strong> ${file.name}<br>
+                <strong>Size:</strong> ${formatFileSize(file.size)}
+            `;
+        }
+    }
+
+    function formatFileSize(bytes) {
+        if (bytes === 0) return '0 Bytes';
+        const k = 1024;
+        const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    }
+
+    uploadForm.addEventListener('submit', async function (e) {
+        e.preventDefault();
+
+        if (!fileInput.files.length) {
+            Swal.fire({
+                title: 'No File Selected',
+                text: 'Please select a file to upload',
+                icon: 'error',
+                background: 'rgba(10, 10, 30, 0.9)',
+                color: '#fff',
+                confirmButtonColor: '#00ff88'
+            });
+            return;
+        }
+
+        const file = fileInput.files[0];
+        const maxSize = 50 * 1024 * 1024;
+
+        if (file.size > maxSize) {
+            Swal.fire({
+                title: 'File Too Large',
+                text: 'Maximum file size is 50MB',
+                icon: 'error',
+                background: 'rgba(10, 10, 30, 0.9)',
+                color: '#fff',
+                confirmButtonColor: '#00ff88'
+            });
+            return;
+        }
+
+        const restrictedExtensions = ['.exe', '.scr', '.cpl', '.jar'];
+        const fileName = file.name.toLowerCase();
+        if (restrictedExtensions.some(ext => fileName.endsWith(ext))) {
+            Swal.fire({
+                title: 'Restricted File Type',
+                text: 'This file type is not allowed for security reasons',
+                icon: 'error',
+                background: 'rgba(10, 10, 30, 0.9)',
+                color: '#fff',
+                confirmButtonColor: '#00ff88'
+            });
+            return;
+        }
+
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('apikey', 'kish');
+
+        const pleaseWaitAlert = Swal.fire({
+            title: 'Uploading File',
+            html: `
+                <div style="margin-bottom: 15px;">
+                    <strong>${file.name}</strong><br>
+                    ${formatFileSize(file.size)}
+                </div>
+                <div class="progress-container" style="background: rgba(255,255,255,0.1); border-radius: 10px; height: 10px;">
+                    <div id="progress-bar" style="background: #00ff88; height: 100%; width: 0%; border-radius: 10px; transition: width 0.3s;"></div>
+                </div>
+            `,
+            background: 'rgba(10, 10, 30, 0.9)',
+            color: '#fff',
+            showConfirmButton: false,
+            allowOutsideClick: false,
+            didOpen: () => { Swal.showLoading(); }
+        });
+
+        try {
+            let progress = 0;
+            const progressInterval = setInterval(() => {
+                progress += Math.random() * 10;
+                if (progress > 90) clearInterval(progressInterval);
+                document.getElementById('progress-bar').style.width = `${progress}%`;
+            }, 300);
+
+            const response = await fetch('/api/tools/upload', {
+                method: 'POST',
+                body: formData,
+            });
+
+            clearInterval(progressInterval);
+            document.getElementById('progress-bar').style.width = '100%';
+
+            const result = await response.json();
+
+            if (result.success) {
+                pleaseWaitAlert.close();
+                fileInput.value = '';
+                fileInfo.innerHTML = '';
+                const fileUrl = result.result?.url || result.result;
+                Swal.fire({
+                    title: 'Upload Complete!',
+                    html: `
+                        <div style="text-align: left; margin-bottom: 20px;">
+                            <p><strong>File Name:</strong> ${result.result?.name || file.name}</p>
+                            <p><strong>File Size:</strong> ${result.result?.size || formatFileSize(file.size)}</p>
+                            <p><strong>File URL:</strong> <a href="${fileUrl}" target="_blank" style="color: #00ff88; word-break: break-all;">${fileUrl}</a></p>
+                        </div>
+                        <button onclick="copyLink('${fileUrl}')" style="
+                            background: linear-gradient(135deg, #00ff88, #00cc66);
+                            color: #0a0a1a;
+                            border: none;
+                            border-radius: 8px;
+                            padding: 10px 20px;
+                            font-weight: bold;
+                            cursor: pointer;
+                            transition: all 0.3s;
+                            margin-top: 10px;
+                        ">Copy Link</button>
+                    `,
+                    background: 'rgba(10, 10, 30, 0.9)',
+                    color: '#fff',
+                    showConfirmButton: false,
+                    allowOutsideClick: false
+                });
+            } else {
+                throw new Error(result.error || 'Upload failed');
+            }
+        } catch (error) {
+            pleaseWaitAlert.close();
+            Swal.fire({
+                title: 'Upload Failed',
+                text: error.message,
+                icon: 'error',
+                background: 'rgba(10, 10, 30, 0.9)',
+                color: '#fff',
+                confirmButtonColor: '#00ff88'
+            });
+        }
+    });
+
+    function copyLink(url) {
+        navigator.clipboard.writeText(url).then(() => {
+            Swal.fire({
+                title: 'Copied!',
+                text: 'File link has been copied to clipboard',
+                icon: 'success',
+                background: 'rgba(10, 10, 30, 0.9)',
+                color: '#fff',
+                confirmButtonColor: '#00ff88'
+            });
+        });
+    }
+    </script>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const dropdownToggles = document.querySelectorAll('.nav-dropdown-toggle');
+        dropdownToggles.forEach(function (toggle) {
+            toggle.addEventListener('click', function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const submenu = this.nextElementSibling;
+                if (!submenu || !submenu.classList.contains('nav-submenu')) return;
+                const isOpen = submenu.classList.contains('open');
+                dropdownToggles.forEach(function (t) {
+                    t.classList.remove('open');
+                    const s = t.nextElementSibling;
+                    if (s && s.classList.contains('nav-submenu')) s.classList.remove('open');
+                });
+                if (!isOpen) {
+                    this.classList.add('open');
+                    submenu.classList.add('open');
+                }
+            });
+        });
+    });
+    </script>
+</body>
+</html>
