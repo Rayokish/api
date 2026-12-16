@@ -27,6 +27,102 @@ function limitUploadConcurrency(req, res, next) {
     next();
 }
 
+// ============================================================
+// AI QUOTA & RATE LIMITING (Cloudflare Workers AI protection)
+// ============================================================
+
+// Check Cloudflare Workers AI configuration without calling the model
+function aiConfigured() {
+    const token = (process.env.CLOUDFLARE_AI_TOKEN || process.env.CF_API_TOKEN || '').trim();
+    const account = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
+    return Boolean(token && account);
+}
+
+// Detect Cloudflare daily neuron exhaustion or quota errors
+function isAiQuotaError(error) {
+    const msg = String(error?.message || error || '').toLowerCase();
+    return (
+        msg.includes('daily free allocation') ||
+        msg.includes('10,000 neurons') ||
+        msg.includes('used up your') ||
+        msg.includes('upgrade to cloudflare') ||
+        msg.includes('quota exceeded') ||
+        msg.includes('neuron')
+    );
+}
+
+// Send a clean 429 instead of leaking Cloudflare's raw AiError stack
+function handleAiRouteError(res, error) {
+    if (isAiQuotaError(error)) {
+        return res.status(429).json({
+            status: 429,
+            success: false,
+            creator: config.creator,
+            error: 'AI daily quota exhausted. Please try again after 00:00 UTC.',
+            code: 'AI_QUOTA_EXHAUSTED'
+        });
+    }
+    return res.status(500).json({
+        status: 500,
+        success: false,
+        creator: config.creator,
+        error: error.message || 'Internal server error'
+    });
+}
+
+// In-memory per-key / per-IP sliding window rate limiter for AI tools
+// Defaults: 30 requests per hour per caller. Override via env vars.
+const AI_RATE_LIMIT_MAX = Math.max(1, Number(process.env.AI_RATE_LIMIT_MAX) || 30);
+const AI_RATE_LIMIT_WINDOW_MS = Math.max(60000, Number(process.env.AI_RATE_LIMIT_WINDOW_MS) || 60 * 60 * 1000);
+
+const aiRateBuckets = new Map();
+
+function aiRateLimit(req, res, next) {
+    // Internal health probes bypass rate limiting (they hit /health anyway)
+    if (req.headers['x-kish-internal-probe']) {
+        return next();
+    }
+
+    const callerId =
+        req.headers['x-api-key'] ||
+        req.query.apikey ||
+        req.ip ||
+        'anonymous';
+
+    const now = Date.now();
+    let bucket = aiRateBuckets.get(callerId);
+
+    if (!bucket || now - bucket.resetAt >= AI_RATE_LIMIT_WINDOW_MS) {
+        bucket = { count: 0, resetAt: now + AI_RATE_LIMIT_WINDOW_MS };
+        aiRateBuckets.set(callerId, bucket);
+    }
+
+    if (bucket.count >= AI_RATE_LIMIT_MAX) {
+        const retryAfterSec = Math.ceil((bucket.resetAt - now) / 1000);
+        res.set('Retry-After', String(retryAfterSec));
+        return res.status(429).json({
+            status: 429,
+            success: false,
+            creator: config.creator,
+            error: `Rate limit exceeded. Max ${AI_RATE_LIMIT_MAX} AI requests per window. Retry in ${retryAfterSec}s.`,
+            code: 'RATE_LIMITED'
+        });
+    }
+
+    bucket.count++;
+
+    // Periodic cleanup to prevent unbounded Map growth
+    if (aiRateBuckets.size > 5000) {
+        for (const [key, value] of aiRateBuckets) {
+            if (now - value.resetAt >= AI_RATE_LIMIT_WINDOW_MS) {
+                aiRateBuckets.delete(key);
+            }
+        }
+    }
+
+    next();
+}
+
 const {
     createQR,
     removeBg,
@@ -57,37 +153,61 @@ router.get('/createqr', async (req, res) => {
 });
 
 // ============================================================
-// 2. Remove BG (GET)
+// 2. Remove BG (GET) — AI-backed (protected)
 // ============================================================
-router.get('/removebg', async (req, res) => {
+router.get('/removebg', aiRateLimit, async (req, res) => {
     try {
         const { url } = req.query;
         if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
         const result = await removeBg(url);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
-        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+        handleAiRouteError(res, error);
     }
 });
 
+router.get('/removebg/health', (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        creator: config.creator,
+        result: {
+            ready: aiConfigured(),
+            configured: aiConfigured()
+        }
+    });
+});
+
 // ============================================================
-// 3. Image Upscaler (GET)
+// 3. Image Upscaler (GET) — AI-backed (protected)
 // ============================================================
-router.get('/imageupscaler', async (req, res) => {
+router.get('/imageupscaler', aiRateLimit, async (req, res) => {
     try {
         const { url, model } = req.query;
         if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
         const result = await upscaleImage(url, model);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
-        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+        handleAiRouteError(res, error);
     }
 });
 
+router.get('/imageupscaler/health', (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        creator: config.creator,
+        result: {
+            ready: aiConfigured(),
+            configured: aiConfigured()
+        }
+    });
+});
+
 // ============================================================
-// 4. Photo Editor (GET) — default prompt for health checks
+// 4. Photo Editor (GET) — AI-backed (protected)
 // ============================================================
-router.get('/photoeditor', async (req, res) => {
+router.get('/photoeditor', aiRateLimit, async (req, res) => {
     try {
         const { url, prompt } = req.query;
         if (!url) return res.status(400).json({ status: 400, success: false, creator: config.creator, error: "url parameter is required" });
@@ -95,8 +215,20 @@ router.get('/photoeditor', async (req, res) => {
         const result = await photoEditor(url, finalPrompt);
         res.json({ status: 200, success: true, creator: config.creator, result });
     } catch (error) {
-        res.status(500).json({ status: 500, success: false, creator: config.creator, error: error.message });
+        handleAiRouteError(res, error);
     }
+});
+
+router.get('/photoeditor/health', (req, res) => {
+    res.json({
+        status: 200,
+        success: true,
+        creator: config.creator,
+        result: {
+            ready: aiConfigured(),
+            configured: aiConfigured()
+        }
+    });
 });
 
 // ============================================================
