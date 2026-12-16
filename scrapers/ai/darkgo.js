@@ -4,66 +4,74 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-const BASE_URL = 'https://html.duckduckgo.com/html/';
+const TIMEOUT = 15000;
 
 const HEADERS = {
-    'User-Agent':
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-    'Accept':
-        'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
     'Accept-Language': 'en-US,en;q=0.9',
-    'Cache-Control': 'no-cache'
+    'Connection': 'keep-alive'
 };
 
-function cleanText(value) {
-    return String(value || '')
-        .replace(/\s+/g, ' ')
-        .trim();
+const ENDPOINTS = [
+    {
+        name: 'DuckDuckGo Lite',
+        url: 'https://lite.duckduckgo.com/lite/',
+        selector: '.result-link',
+        description: '.result-snippet'
+    },
+    {
+        name: 'DuckDuckGo HTML',
+        url: 'https://html.duckduckgo.com/html/',
+        selector: '.result__title a',
+        description: '.result__snippet'
+    }
+];
+
+function clean(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim();
 }
 
-function resolveUrl(url) {
-    if (!url) return null;
+function resolveUrl(href) {
+    if (!href) return null;
 
     try {
-        const parsed = new URL(url, BASE_URL);
+        const url = new URL(href, 'https://duckduckgo.com');
 
-        // Resolve DuckDuckGo redirect links.
-        const redirect = parsed.searchParams.get('uddg');
+        const redirected = url.searchParams.get('uddg');
 
-        if (redirect) {
-            return decodeURIComponent(redirect);
+        const finalUrl = redirected || url.href;
+        const parsed = new URL(finalUrl);
+
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+            return null;
         }
 
-        if (parsed.protocol === 'https:' ||
-            parsed.protocol === 'http:') {
-            return parsed.href;
-        }
-
-        return null;
+        return parsed.href;
     } catch {
         return null;
     }
 }
 
-function extractResults(html) {
+function parseResults(html, endpoint) {
     const $ = cheerio.load(html);
     const results = [];
 
-    $('.result').each((_, element) => {
-        const item = $(element);
+    $(endpoint.selector).each((_, element) => {
+        const link = $(element);
 
-        const titleElement = item.find('.result__title a').first();
+        const title = clean(link.text());
+        const source = resolveUrl(link.attr('href'));
 
-        const title = cleanText(titleElement.text());
-        const source = resolveUrl(titleElement.attr('href'));
+        const container = link.closest('.result');
 
-        const description = cleanText(
-            item.find('.result__snippet').first().text()
+        const description = clean(
+            container.find(endpoint.description).first().text()
         );
 
         if (!title || !source) return;
+
+        if (results.some(item => item.source === source)) return;
 
         results.push({
             title,
@@ -87,103 +95,85 @@ async function darkgo(query, limit = 10) {
         Math.max(1, Number(limit) || 10)
     );
 
-    let lastError;
+    const errors = [];
 
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (const endpoint of ENDPOINTS) {
         try {
-            const response = await axios.get(BASE_URL, {
+            const response = await axios.get(endpoint.url, {
                 params: {
-                    q: searchQuery,
-                    kl: 'us-en',
-                    kp: '-2'
+                    q: searchQuery
                 },
                 headers: HEADERS,
-                timeout: 20000,
-                maxRedirects: 5,
+                timeout: TIMEOUT,
+                maxRedirects: 3,
                 responseType: 'text',
-                validateStatus: status => status >= 200 && status < 400
+                validateStatus: status => status === 200
             });
 
-            const html = response.data;
-
-            if (typeof html !== 'string' || !html.length) {
-                throw new Error('Empty response from DuckDuckGo.');
+            if (typeof response.data !== 'string') {
+                throw new Error('Invalid HTML response.');
             }
 
-            if (
-                /anomaly-modal|bots use duckduckgo|captcha/i.test(html)
-            ) {
-                throw new Error(
-                    'DuckDuckGo returned an anti-bot verification page.'
-                );
+            if (/anomaly-modal|captcha|bot verification/i.test(response.data)) {
+                throw new Error('Provider returned an anti-bot page.');
             }
 
-            const results = extractResults(html);
+            const results = parseResults(response.data, endpoint);
 
             if (!results.length) {
-                throw new Error(
-                    'No search results were extracted from DuckDuckGo.'
-                );
+                throw new Error('No search results found.');
             }
+
+            const selected = results.slice(0, resultLimit);
 
             return {
                 success: true,
                 query: searchQuery,
-                total: results.length,
-                results: results.slice(0, resultLimit)
+                provider: endpoint.name,
+                total: selected.length,
+                response: selected[0].description || selected[0].title,
+                source: selected[0].source,
+                results: selected
             };
 
         } catch (error) {
-            lastError = error;
-
             const status = error.response?.status;
 
-            const retryable =
-                !status ||
-                status === 429 ||
-                status === 403 ||
-                status >= 500 ||
-                [
-                    'ECONNABORTED',
-                    'ETIMEDOUT',
-                    'ECONNRESET',
-                    'EAI_AGAIN',
-                    'ENOTFOUND'
-                ].includes(error.code);
-
-            if (!retryable || attempt === 3) {
-                break;
-            }
-
-            await sleep(attempt * 1500);
+            errors.push({
+                provider: endpoint.name,
+                status: status || null,
+                code: error.code || null,
+                message: error.message
+            });
         }
     }
 
-    const status = lastError?.response?.status;
+    const timeout = errors.every(error =>
+        error.code === 'ECONNABORTED' ||
+        error.code === 'ETIMEDOUT'
+    );
 
-    if (status === 403) {
+    const blocked = errors.some(error =>
+        error.status === 403 ||
+        error.status === 429 ||
+        /anti-bot/i.test(error.message)
+    );
+
+    if (timeout) {
         throw new Error(
-            'DarkGo Error: DuckDuckGo blocked the server request (403).'
+            'DarkGo Error: Both DuckDuckGo endpoints timed out. Check Render outbound connectivity.'
         );
     }
 
-    if (status === 429) {
+    if (blocked) {
         throw new Error(
-            'DarkGo Error: DuckDuckGo rate limited the server (429).'
-        );
-    }
-
-    if (
-        lastError?.code === 'ECONNABORTED' ||
-        lastError?.code === 'ETIMEDOUT'
-    ) {
-        throw new Error(
-            'DarkGo Error: Request timed out after 3 attempts.'
+            'DarkGo Error: DuckDuckGo blocked the requests. Try another search provider.'
         );
     }
 
     throw new Error(
-        `DarkGo Error: ${lastError?.message || 'Unknown search error'}`
+        'DarkGo Error: All search providers failed: ' +
+        errors.map(e => `${e.provider}: ${e.message}`).join(' | ')
     );
 }
 
