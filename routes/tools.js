@@ -31,14 +31,12 @@ function limitUploadConcurrency(req, res, next) {
 // AI QUOTA & RATE LIMITING (Cloudflare Workers AI protection)
 // ============================================================
 
-// Check Cloudflare Workers AI configuration without calling the model
 function aiConfigured() {
     const token = (process.env.CLOUDFLARE_AI_TOKEN || process.env.CF_API_TOKEN || '').trim();
     const account = (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim();
     return Boolean(token && account);
 }
 
-// Detect Cloudflare daily neuron exhaustion or quota errors
 function isAiQuotaError(error) {
     const msg = String(error?.message || error || '').toLowerCase();
     return (
@@ -51,7 +49,6 @@ function isAiQuotaError(error) {
     );
 }
 
-// Send a clean 429 instead of leaking Cloudflare's raw AiError stack
 function handleAiRouteError(res, error) {
     if (isAiQuotaError(error)) {
         return res.status(429).json({
@@ -70,15 +67,12 @@ function handleAiRouteError(res, error) {
     });
 }
 
-// In-memory per-key / per-IP sliding window rate limiter for AI tools
-// Defaults: 30 requests per hour per caller. Override via env vars.
 const AI_RATE_LIMIT_MAX = Math.max(1, Number(process.env.AI_RATE_LIMIT_MAX) || 30);
 const AI_RATE_LIMIT_WINDOW_MS = Math.max(60000, Number(process.env.AI_RATE_LIMIT_WINDOW_MS) || 60 * 60 * 1000);
 
 const aiRateBuckets = new Map();
 
 function aiRateLimit(req, res, next) {
-    // Internal health probes bypass rate limiting (they hit /health anyway)
     if (req.headers['x-kish-internal-probe']) {
         return next();
     }
@@ -111,7 +105,6 @@ function aiRateLimit(req, res, next) {
 
     bucket.count++;
 
-    // Periodic cleanup to prevent unbounded Map growth
     if (aiRateBuckets.size > 5000) {
         for (const [key, value] of aiRateBuckets) {
             if (now - value.resetAt >= AI_RATE_LIMIT_WINDOW_MS) {
