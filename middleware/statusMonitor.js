@@ -18,7 +18,6 @@ class StatusMonitor {
         this.app = null;
     }
 
-    // ✅ Kept for compatibility — no-op since this monitor uses real HTTP checks
     setApp(app) {
         this.app = app;
     }
@@ -44,24 +43,43 @@ class StatusMonitor {
         return `http://127.0.0.1:${port}`;
     }
 
+    // ✅ FIXED: handles video_url/download_url inside result too
     isSuccessfulResponse(data) {
         if (!data || typeof data !== 'object') return false;
         const result = data.result;
 
+        // Failure flags inside result
         if (result && typeof result === 'object') {
             if (result.success === false || result.error || result.status === 'error') return false;
         }
 
+        // Standard success + result
         if (data.success === true && result) return true;
+
+        // Top-level URLs
         if (data.success === true && (data.video_url || data.download_url)) return true;
         if (data.video || data.hd || data.sd) return true;
-        if (data.success === true && result && result.image_url) return true;
-        if (data.success === true && result && result.response) return true;
-        if (data.success === true && result && result.text) return true;
-        if (data.success === true && result && result.pdf_url) return true;
-        if (data.success === true && result && result.styles) return true;
-        if (data.success === true && result && result.url) return true;
-        if (data.success === true && result && result.online !== undefined) return true;
+
+        // ✅ URLs inside result (TikTok, Facebook, Instagram, YouTube)
+        if (data.success === true && result && (
+            result.video_url ||
+            result.download_url ||
+            result.video ||
+            result.hd ||
+            result.sd ||
+            result.audio_url
+        )) return true;
+
+        // Ephoto / AI / Tools
+        if (data.success === true && result && (
+            result.image_url ||
+            result.response ||
+            result.text ||
+            result.pdf_url ||
+            result.styles ||
+            result.url ||
+            result.online !== undefined
+        )) return true;
 
         return false;
     }
@@ -78,7 +96,6 @@ class StatusMonitor {
                 return false;
             }
 
-            // ✅ Merge extraParams (apikey, etc.) into the query
             const query = {
                 ...(endpoint.extraParams || {}),
                 [endpoint.paramName]: endpoint.testUrl
@@ -134,7 +151,6 @@ class StatusMonitor {
             const checks = [];
             for (const [name, endpoint] of this.endpoints) {
                 checks.push((async () => {
-                    // 1. Check runtimes
                     const missingRuntime = endpoint.requiredRuntimes.find(
                         r => this.runtimes[r]?.status !== 'ACTIVE'
                     );
@@ -145,7 +161,6 @@ class StatusMonitor {
                         return false;
                     }
 
-                    // 2. Check required config
                     const missingConfig = endpoint.requiredConfig.find(
                         key => !String(process.env[key] || '').trim()
                     );
@@ -156,7 +171,6 @@ class StatusMonitor {
                         return false;
                     }
 
-                    // 3. Config-only endpoints → active without real call
                     if (endpoint.configOnly) {
                         endpoint.status = 'ACTIVE';
                         endpoint.error = null;
@@ -165,7 +179,6 @@ class StatusMonitor {
                         return true;
                     }
 
-                    // 4. Real HTTP check
                     return this.checkEndpoint(name, endpoint);
                 })());
             }
@@ -264,7 +277,7 @@ statusMonitor.registerEndpoint('Twitter', '/api/download/twitter', {
 });
 
 // ============================================================
-// EPHOTO360 — real checks with apikey
+// EPHOTO360
 // ============================================================
 statusMonitor.registerEndpoint('3D Comic', '/api/ephoto/text-effect/comic-3d', {
     testUrl: 'KISH',
@@ -291,8 +304,7 @@ statusMonitor.registerEndpoint('Colorful Neon', '/api/ephoto/text-effect/colorfu
 });
 
 // ============================================================
-// AI — Gemini endpoints are config-only (0 quota)
-// DarkGo is real-checked (DuckDuckGo, no Gemini quota)
+// AI
 // ============================================================
 statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', {
     configOnly: true,
