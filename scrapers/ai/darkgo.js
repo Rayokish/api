@@ -2,90 +2,70 @@
 'use strict';
 
 const axios = require('axios');
-const cheerio = require('cheerio');
 
-const TIMEOUT = 15000;
+const API_URL = 'https://gen.pollinations.ai/v1/chat/completions';
 
-const HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-    'Accept-Language': 'en-US,en;q=0.9',
-    'Connection': 'keep-alive'
-};
+const MODEL = process.env.DARKGO_MODEL ||
+    'google/gemini-2.5-flash-lite:search';
 
-const ENDPOINTS = [
-    {
-        name: 'DuckDuckGo Lite',
-        url: 'https://lite.duckduckgo.com/lite/',
-        selector: '.result-link',
-        description: '.result-snippet'
-    },
-    {
-        name: 'DuckDuckGo HTML',
-        url: 'https://html.duckduckgo.com/html/',
-        selector: '.result__title a',
-        description: '.result__snippet'
+const TIMEOUT = 60000;
+
+function extractSources(content, limit) {
+    const sources = new Map();
+
+    // Extract Markdown links.
+    const markdownRegex = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi;
+
+    let match;
+
+    while ((match = markdownRegex.exec(content)) !== null) {
+        try {
+            const url = new URL(match[2]);
+
+            if (!sources.has(url.href)) {
+                sources.set(url.href, {
+                    title: match[1].trim(),
+                    description: 'Source referenced in AI research.',
+                    source: url.href
+                });
+            }
+        } catch {}
     }
-];
 
-function clean(value) {
-    return String(value || '').replace(/\s+/g, ' ').trim();
-}
+    // Extract additional plain URLs.
+    const urlRegex = /https?:\/\/[^\s<>"')\]]+/gi;
 
-function resolveUrl(href) {
-    if (!href) return null;
+    for (const rawUrl of content.match(urlRegex) || []) {
+        try {
+            const cleaned = rawUrl.replace(/[.,;!?]+$/, '');
+            const url = new URL(cleaned);
 
-    try {
-        const url = new URL(href, 'https://duckduckgo.com');
-
-        const redirected = url.searchParams.get('uddg');
-
-        const finalUrl = redirected || url.href;
-        const parsed = new URL(finalUrl);
-
-        if (!['http:', 'https:'].includes(parsed.protocol)) {
-            return null;
-        }
-
-        return parsed.href;
-    } catch {
-        return null;
+            if (!sources.has(url.href)) {
+                sources.set(url.href, {
+                    title: url.hostname,
+                    description: 'Source referenced in AI research.',
+                    source: url.href
+                });
+            }
+        } catch {}
     }
-}
 
-function parseResults(html, endpoint) {
-    const $ = cheerio.load(html);
-    const results = [];
-
-    $(endpoint.selector).each((_, element) => {
-        const link = $(element);
-
-        const title = clean(link.text());
-        const source = resolveUrl(link.attr('href'));
-
-        const container = link.closest('.result');
-
-        const description = clean(
-            container.find(endpoint.description).first().text()
-        );
-
-        if (!title || !source) return;
-
-        if (results.some(item => item.source === source)) return;
-
-        results.push({
-            title,
-            description,
-            source
-        });
-    });
-
-    return results;
+    return [...sources.values()].slice(0, limit);
 }
 
 async function darkgo(query, limit = 10) {
     if (typeof query !== 'string' || !query.trim()) {
-        throw new Error('DarkGo Error: A valid search query is required.');
+        throw new Error(
+            'DarkGo Error: A valid search query is required.'
+        );
+    }
+
+    const apiKey = process.env.POLLINATIONS_API_KEY;
+
+    if (!apiKey) {
+        throw new Error(
+            'DarkGo Error: POLLINATIONS_API_KEY is not configured.'
+        );
     }
 
     const searchQuery = query.trim();
@@ -95,86 +75,132 @@ async function darkgo(query, limit = 10) {
         Math.max(1, Number(limit) || 10)
     );
 
-    const errors = [];
+    try {
+        const response = await axios.post(
+            API_URL,
+            {
+                model: MODEL,
+                messages: [
+                    {
+                        role: 'system',
+                        content: `
+You are DarkGo, the web research engine for Kish API.
 
-    for (const endpoint of ENDPOINTS) {
-        try {
-            const response = await axios.get(endpoint.url, {
-                params: {
-                    q: searchQuery
+Your task is to research user queries using your available web search capability.
+
+Instructions:
+- Search the web for relevant information.
+- Prioritize reliable and authoritative sources.
+- Provide factual, current and relevant information.
+- Never invent search results or source URLs.
+- Clearly explain when information cannot be verified.
+- Include clickable Markdown links to sources you actually consulted.
+- Include up to ${resultLimit} relevant sources.
+- Do not claim to have performed a web search if search was unavailable.
+
+Response format:
+
+## Answer
+Provide a direct answer.
+
+## Key Findings
+Provide important details.
+
+## Sources
+List the sources with their URLs.
+                        `.trim()
+                    },
+                    {
+                        role: 'user',
+                        content: searchQuery
+                    }
+                ],
+                max_tokens: 2000,
+                stream: false
+            },
+            {
+                headers: {
+                    'Authorization': `Bearer ${apiKey}`,
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
                 },
-                headers: HEADERS,
                 timeout: TIMEOUT,
-                maxRedirects: 3,
-                responseType: 'text',
-                validateStatus: status => status === 200
-            });
-
-            if (typeof response.data !== 'string') {
-                throw new Error('Invalid HTML response.');
+                maxRedirects: 3
             }
+        );
 
-            if (/anomaly-modal|captcha|bot verification/i.test(response.data)) {
-                throw new Error('Provider returned an anti-bot page.');
-            }
+        const data = response.data;
 
-            const results = parseResults(response.data, endpoint);
+        const content =
+            data?.choices?.[0]?.message?.content;
 
-            if (!results.length) {
-                throw new Error('No search results found.');
-            }
-
-            const selected = results.slice(0, resultLimit);
-
-            return {
-                success: true,
-                query: searchQuery,
-                provider: endpoint.name,
-                total: selected.length,
-                response: selected[0].description || selected[0].title,
-                source: selected[0].source,
-                results: selected
-            };
-
-        } catch (error) {
-            const status = error.response?.status;
-
-            errors.push({
-                provider: endpoint.name,
-                status: status || null,
-                code: error.code || null,
-                message: error.message
-            });
+        if (!content || typeof content !== 'string') {
+            throw new Error(
+                'Pollinations returned an empty or invalid response.'
+            );
         }
-    }
 
-    const timeout = errors.every(error =>
-        error.code === 'ECONNABORTED' ||
-        error.code === 'ETIMEDOUT'
-    );
+        const results = extractSources(
+            content,
+            resultLimit
+        );
 
-    const blocked = errors.some(error =>
-        error.status === 403 ||
-        error.status === 429 ||
-        /anti-bot/i.test(error.message)
-    );
+        return {
+            success: true,
+            query: searchQuery,
+            provider: 'Pollinations',
+            model: data.model || MODEL,
+            total: results.length,
+            response: content,
+            source: results[0]?.source || null,
+            results
+        };
 
-    if (timeout) {
+    } catch (error) {
+        const status = error.response?.status;
+
+        const apiError =
+            error.response?.data?.error?.message ||
+            error.response?.data?.error ||
+            error.response?.data?.message;
+
+        if (status === 401) {
+            throw new Error(
+                'DarkGo Error: Invalid Pollinations API key.'
+            );
+        }
+
+        if (status === 402) {
+            throw new Error(
+                'DarkGo Error: Pollinations account has insufficient balance or budget.'
+            );
+        }
+
+        if (status === 403) {
+            throw new Error(
+                'DarkGo Error: Your Pollinations key does not have permission to use this model.'
+            );
+        }
+
+        if (status === 429) {
+            throw new Error(
+                'DarkGo Error: Pollinations rate limit exceeded. Try again later.'
+            );
+        }
+
+        if (
+            error.code === 'ECONNABORTED' ||
+            error.code === 'ETIMEDOUT'
+        ) {
+            throw new Error(
+                'DarkGo Error: Pollinations request timed out.'
+            );
+        }
+
         throw new Error(
-            'DarkGo Error: Both DuckDuckGo endpoints timed out. Check Render outbound connectivity.'
+            `DarkGo Error: ${apiError || error.message || 'Pollinations request failed.'}`
         );
     }
-
-    if (blocked) {
-        throw new Error(
-            'DarkGo Error: DuckDuckGo blocked the requests. Try another search provider.'
-        );
-    }
-
-    throw new Error(
-        'DarkGo Error: All search providers failed: ' +
-        errors.map(e => `${e.provider}: ${e.message}`).join(' | ')
-    );
 }
 
 module.exports = { darkgo };
