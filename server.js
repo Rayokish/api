@@ -38,7 +38,7 @@ app.use(cors({ origin: (origin, callback) => {
 } }));
 
 app.use(express.static(path.join(__dirname, 'public')));
-for (const page of ['downloader', 'ephoto', 'ai', 'docs']) {
+for (const page of ['downloader', 'ephoto', 'ai', 'upload','docs']) {
     app.get(`/${page}`, (req, res) => res.sendFile(path.join(__dirname, 'public', page, 'index.html')));
 }
 
