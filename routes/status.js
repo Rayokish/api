@@ -3,7 +3,7 @@
 const axios = require('axios');
 const config = require('../config');
 const runtimeHealth = require('../services/runtimeHealth');
-const apiKeyAuth = require('./apiKeyAuth');
+const apiKeyAuth = require('../middleware/apiKeyAuth');
 
 const CHECK_INTERVAL_MS = Math.max(
     30000,
