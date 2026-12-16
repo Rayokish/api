@@ -85,8 +85,7 @@ router.get('/imageupscaler', async (req, res) => {
 });
 
 // ============================================================
-// 4. Photo Editor (GET)
-// ✅ Added default prompt so monitor/health check works
+// 4. Photo Editor (GET) — default prompt for health checks
 // ============================================================
 router.get('/photoeditor', async (req, res) => {
     try {
@@ -144,8 +143,7 @@ router.post('/upload', limitUploadConcurrency, upload.single('file'), async (req
 });
 
 // ============================================================
-// 7b. Uploader Health (GET) — for the status monitor
-// ✅ Lightweight check that doesn't require a file
+// 7b. Uploader Health (GET) — for status monitor
 // ============================================================
 router.get('/upload/health', (req, res) => {
     res.json({
