@@ -5,16 +5,22 @@ const axios = require('axios');
 
 const API_URL = 'https://gen.pollinations.ai/v1/chat/completions';
 
-const MODEL = process.env.DARKGO_MODEL ||
-    'google/gemini-2.5-flash-lite:search';
+const MODEL =
+    process.env.DARKGO_MODEL ||
+    'community/YoannDev90/vercel-nemotron-3.5-lightning:free';
 
 const TIMEOUT = 60000;
 
-function extractSources(content, limit) {
+function cleanText(value) {
+    return String(value || '').trim();
+}
+
+function extractSources(content, limit = 10) {
     const sources = new Map();
 
     // Extract Markdown links.
-    const markdownRegex = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi;
+    const markdownRegex =
+        /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/gi;
 
     let match;
 
@@ -24,26 +30,25 @@ function extractSources(content, limit) {
 
             if (!sources.has(url.href)) {
                 sources.set(url.href, {
-                    title: match[1].trim(),
-                    description: 'Source referenced in AI research.',
+                    title: cleanText(match[1]),
+                    description: 'Source referenced in research.',
                     source: url.href
                 });
             }
         } catch {}
     }
 
-    // Extract additional plain URLs.
+    // Extract plain URLs.
     const urlRegex = /https?:\/\/[^\s<>"')\]]+/gi;
 
-    for (const rawUrl of content.match(urlRegex) || []) {
+    for (const raw of content.match(urlRegex) || []) {
         try {
-            const cleaned = rawUrl.replace(/[.,;!?]+$/, '');
-            const url = new URL(cleaned);
+            const url = new URL(raw.replace(/[.,;!?]+$/, ''));
 
             if (!sources.has(url.href)) {
                 sources.set(url.href, {
                     title: url.hostname,
-                    description: 'Source referenced in AI research.',
+                    description: 'Source referenced in research.',
                     source: url.href
                 });
             }
@@ -64,7 +69,7 @@ async function darkgo(query, limit = 10) {
 
     if (!apiKey) {
         throw new Error(
-            'DarkGo Error: POLLINATIONS_API_KEY is not configured.'
+            'DarkGo Error: POLLINATIONS_API_KEY is missing.'
         );
     }
 
@@ -84,30 +89,30 @@ async function darkgo(query, limit = 10) {
                     {
                         role: 'system',
                         content: `
-You are DarkGo, the web research engine for Kish API.
+You are DarkGo, an AI research assistant for Kish API.
 
-Your task is to research user queries using your available web search capability.
+Answer the user's question accurately and clearly.
 
-Instructions:
-- Search the web for relevant information.
-- Prioritize reliable and authoritative sources.
-- Provide factual, current and relevant information.
-- Never invent search results or source URLs.
-- Clearly explain when information cannot be verified.
-- Include clickable Markdown links to sources you actually consulted.
-- Include up to ${resultLimit} relevant sources.
-- Do not claim to have performed a web search if search was unavailable.
+RULES:
+1. Provide factual, relevant and useful answers.
+2. Never invent facts, statistics or URLs.
+3. If you cannot verify information, say so.
+4. Do not pretend to have performed live web searches.
+5. Only provide source links when you genuinely know the source.
+6. Do not invent search results.
+7. Use clear Markdown formatting.
+8. Keep answers concise but informative.
 
-Response format:
+RESPONSE FORMAT:
 
 ## Answer
-Provide a direct answer.
+Give a direct answer.
 
-## Key Findings
-Provide important details.
+## Key Information
+Explain important details.
 
 ## Sources
-List the sources with their URLs.
+Include relevant source links only when available.
                         `.trim()
                     },
                     {
@@ -115,14 +120,15 @@ List the sources with their URLs.
                         content: searchQuery
                     }
                 ],
+                temperature: 0.3,
                 max_tokens: 2000,
                 stream: false
             },
             {
                 headers: {
-                    'Authorization': `Bearer ${apiKey}`,
+                    Authorization: `Bearer ${apiKey}`,
                     'Content-Type': 'application/json',
-                    'Accept': 'application/json'
+                    Accept: 'application/json'
                 },
                 timeout: TIMEOUT,
                 maxRedirects: 3
@@ -136,8 +142,32 @@ List the sources with their URLs.
 
         if (!content || typeof content !== 'string') {
             throw new Error(
-                'Pollinations returned an empty or invalid response.'
+                'Pollinations returned an empty response.'
             );
+        }
+
+        // Detect account and billing errors returned as HTTP 200.
+        if (
+            /paid balance|insufficient balance|top up your account|more than your paid balance/i.test(content)
+        ) {
+            const error = new Error(
+                'Pollinations account has insufficient balance for this model.'
+            );
+
+            error.status = 402;
+            throw error;
+        }
+
+        if (
+            /rate limit exceeded|too many requests/i.test(content) &&
+            content.length < 1000
+        ) {
+            const error = new Error(
+                'Pollinations rate limit exceeded.'
+            );
+
+            error.status = 429;
+            throw error;
         }
 
         const results = extractSources(
@@ -157,12 +187,16 @@ List the sources with their URLs.
         };
 
     } catch (error) {
+        if (error.status) {
+            throw new Error(`DarkGo Error: ${error.message}`);
+        }
+
         const status = error.response?.status;
 
         const apiError =
             error.response?.data?.error?.message ||
-            error.response?.data?.error ||
-            error.response?.data?.message;
+            error.response?.data?.message ||
+            error.message;
 
         if (status === 401) {
             throw new Error(
@@ -172,19 +206,19 @@ List the sources with their URLs.
 
         if (status === 402) {
             throw new Error(
-                'DarkGo Error: Pollinations account has insufficient balance or budget.'
+                'DarkGo Error: Pollinations balance is insufficient.'
             );
         }
 
         if (status === 403) {
             throw new Error(
-                'DarkGo Error: Your Pollinations key does not have permission to use this model.'
+                'DarkGo Error: Model access denied.'
             );
         }
 
         if (status === 429) {
             throw new Error(
-                'DarkGo Error: Pollinations rate limit exceeded. Try again later.'
+                'DarkGo Error: Pollinations rate limit exceeded.'
             );
         }
 
@@ -198,7 +232,7 @@ List the sources with their URLs.
         }
 
         throw new Error(
-            `DarkGo Error: ${apiError || error.message || 'Pollinations request failed.'}`
+            `DarkGo Error: ${apiError}`
         );
     }
 }
