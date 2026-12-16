@@ -1,4 +1,3 @@
-
 'use strict';
 
 const axios = require('axios');
@@ -6,9 +5,10 @@ const config = require('../config');
 const runtimeHealth = require('../services/runtimeHealth');
 const apiKeyAuth = require('./apiKeyAuth');
 
+// Default sweep interval: 30 minutes (was 5 minutes)
 const CHECK_INTERVAL_MS = Math.max(
     30000,
-    Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 5 * 60 * 1000
+    Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 30 * 60 * 1000
 );
 
 const REQUEST_TIMEOUT_MS = 30000;
@@ -72,7 +72,7 @@ class StatusMonitor {
                 return false;
             }
 
-            // Upload health check
+            // Upload / AI readiness health check
             if (result.ready === true) {
                 return true;
             }
@@ -425,7 +425,7 @@ for (const [name, effect] of [
 
 // ============================================================
 // AI ENDPOINTS
-// Configuration checks only; these do not test provider availability.
+// Config-only checks for Gemini; live probe for free Pollinations DarkGo.
 // ============================================================
 
 statusMonitor.registerEndpoint('Kish GPT', '/api/ai/gpt', {
@@ -456,6 +456,7 @@ statusMonitor.registerEndpoint('Kish DarkGo', '/api/ai/darkgo', {
 
 // ============================================================
 // TOOLS
+// Cloudflare Workers AI tools use /health routes (zero neurons).
 // ============================================================
 
 statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', {
@@ -464,22 +465,16 @@ statusMonitor.registerEndpoint('Create QR', '/api/tools/createqr', {
     extraParams: auth
 });
 
-statusMonitor.registerEndpoint('Remove Bg', '/api/tools/removebg', {
-    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
+statusMonitor.registerEndpoint('Remove Bg', '/api/tools/removebg/health', {
     extraParams: auth
 });
 
-statusMonitor.registerEndpoint('Image Upscaler', '/api/tools/imageupscaler', {
-    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
+statusMonitor.registerEndpoint('Image Upscaler', '/api/tools/imageupscaler/health', {
     extraParams: auth
 });
 
-statusMonitor.registerEndpoint('Photo Editor', '/api/tools/photoeditor', {
-    testUrl: 'https://i.imgur.com/2rB1M5k.jpeg',
-    extraParams: {
-        ...auth,
-        prompt: 'enhance'
-    }
+statusMonitor.registerEndpoint('Photo Editor', '/api/tools/photoeditor/health', {
+    extraParams: auth
 });
 
 statusMonitor.registerEndpoint('OCR', '/api/tools/ocr', {
@@ -523,7 +518,6 @@ statusMonitor.registerEndpoint('Fancy', '/api/tools/fancy', {
 
 // ============================================================
 // UPLOAD STORAGE
-// This endpoint must return result.ready = true when writable.
 // ============================================================
 
 statusMonitor.registerEndpoint(
