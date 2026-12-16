@@ -268,7 +268,7 @@ statusMonitor.registerEndpoint('Instagram', '/api/download/instagram', {
 });
 
 statusMonitor.registerEndpoint('Facebook', '/api/download/facebook', {
-    testUrl: 'https://www.facebook.com/watch/?v=1011741882036945',
+    testUrl: 'https://www.facebook.com/reel/402579285704851?mibextid=rS40aB7S9Ucbxw6v',
     requiredRuntimes: ['yt-dlp', 'python'],
     extraParams: { apikey: 'kish' }
 });
