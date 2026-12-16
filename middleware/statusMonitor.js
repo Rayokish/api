@@ -15,6 +15,12 @@ class StatusMonitor {
         this.isChecking = false;
         this.interval = null;
         this.runtimes = {};
+        this.app = null;
+    }
+
+    // ✅ Kept for compatibility — no-op since this monitor uses real HTTP checks
+    setApp(app) {
+        this.app = app;
     }
 
     registerEndpoint(name, routePath, options = {}) {
@@ -378,7 +384,6 @@ statusMonitor.registerEndpoint('Fancy', '/api/tools/fancy', {
     extraParams: { apikey: 'kish' }
 });
 
-// Upload — tracked via the /upload/health GET route
 statusMonitor.registerEndpoint('Upload', '/api/tools/upload/health', {
     testUrl: 'check',
     paramName: 'q'
