@@ -166,7 +166,7 @@ class StatusMonitor {
             endpoint.lastObservedAt = null;
             return;
         }
-        if (endpoint.checkType === 'unsupported' && endpoint.lastObservedAt && Date.now() - endpoint.lastObservedAt.getTime() <= STALE_AFTER_MS) return;
+        if (endpoint.lastObservedAt && Date.now() - endpoint.lastObservedAt.getTime() <= STALE_AFTER_MS) return;
         endpoint.lastCheck = new Date();
         endpoint.responseTime = null;
         endpoint.status = STATUS.UNKNOWN;
@@ -189,6 +189,16 @@ class StatusMonitor {
                 } else {
                     endpoint.status = STATUS.ONLINE;
                 }
+            } else if (endpoint.checkType === 'connectivity-observed') {
+                let probe = this.connectivityChecks.get(endpoint.providerHost);
+                if (!probe) {
+                    probe = checkTlsConnectivity(endpoint.providerHost);
+                    this.connectivityChecks.set(endpoint.providerHost, probe);
+                }
+                await probe;
+                endpoint.detail = `TLS connectivity to ${endpoint.providerHost} verified; feature operation was not executed`;
+                endpoint.status = STATUS.UNKNOWN;
+                endpoint.error = 'Provider is reachable, but extraction health requires an observed real request';
             } else if (endpoint.checkType === 'dns') {
                 await dns.lookup('example.com');
                 endpoint.detail = 'System DNS lookup succeeded';
@@ -232,10 +242,15 @@ class StatusMonitor {
     // Observe actual customer traffic only; scheduled monitoring never invokes service routes.
     recordOutcome(routePath, httpStatus, body, responseTime) {
         const endpoint = [...this.endpoints.values()].find(item => item.path === routePath);
-        if (!endpoint || endpoint.checkType !== 'unsupported' || /\/health(?:\/|$)/.test(routePath)) return;
+        if (!endpoint || /\/health(?:\/|$)/.test(routePath)) return;
         if (httpStatus >= 500) {
             endpoint.status = STATUS.OFFLINE;
-            endpoint.error = `Observed HTTP ${httpStatus} from a real request`;
+            const extractionFailure = /YouTube player extraction failed|YouTube JavaScript challenge failed/i.test(
+                String(body?.error || body?.result?.error || body?.message || '')
+            );
+            endpoint.error = extractionFailure
+                ? 'Observed YouTube extraction failure; check yt-dlp, EJS components, and Deno'
+                : `Observed HTTP ${httpStatus} from a real request`;
         } else if (httpStatus >= 200 && httpStatus < 400 && body?.success === true && body?.result?.ready !== false) {
             endpoint.status = STATUS.ONLINE;
             endpoint.error = null;
@@ -387,8 +402,8 @@ const runtimeDependencies = {
     Facebook: ['yt-dlp', 'python']
 };
 const automaticChecks = {
-    'YouTube MP3': { checkType: 'connectivity', providerHost: 'www.youtube.com' },
-    'YouTube MP4': { checkType: 'connectivity', providerHost: 'www.youtube.com' },
+    'YouTube MP3': { checkType: 'connectivity-observed', providerHost: 'www.youtube.com' },
+    'YouTube MP4': { checkType: 'connectivity-observed', providerHost: 'www.youtube.com' },
     TikTok: { checkType: 'connectivity', providerHost: 'www.tiktok.com' },
     Instagram: { checkType: 'connectivity', providerHost: 'www.instagram.com' },
     Facebook: { checkType: 'connectivity', providerHost: 'www.facebook.com' },
