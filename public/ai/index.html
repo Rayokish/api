@@ -381,7 +381,17 @@
                 const res = await fetch('/status', { cache: 'no-store' });
                 const data = await res.json();
                 const endpoints = data?.api?.endpoints || {};
-                const overall = String(data?.api?.status || 'UNKNOWN').toUpperCase();
+                const aiKeys = ['Kish GPT', 'Kish GPT-2', 'Kish GPT-4', 'Kish Vision', 'Kish DarkGo'];
+                const aiStates = aiKeys.map(key => String(endpoints[key]?.status || 'UNKNOWN').toUpperCase());
+                const aiOnline = aiStates.filter(status => status === 'ONLINE' || status === 'ACTIVE').length;
+                const aiOffline = aiStates.filter(status => status === 'OFFLINE').length;
+                const overall = aiOnline === aiStates.length
+                    ? 'ONLINE'
+                    : aiOnline > 0
+                        ? 'PARTIAL'
+                        : aiOffline === aiStates.length
+                            ? 'OFFLINE'
+                            : 'UNKNOWN';
 
                 // Update individual buttons
                 document.querySelectorAll('[data-status-key]').forEach(btn => {
