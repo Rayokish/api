@@ -3,8 +3,6 @@
 const https = require('https');
 const tls = require('tls');
 const dns = require('dns').promises;
-const fs = require('fs');
-const path = require('path');
 const runtimeHealth = require('../services/runtimeHealth');
 
 const CHECK_INTERVAL_MS = Math.max(30000, Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 5 * 60 * 1000);
@@ -428,7 +426,11 @@ const automaticChecks = {
     'Server Check': { checkType: 'target-root' },
     Carbon: { checkType: 'connectivity', providerHost: 'ray.tinte.dev' },
     Fancy: { checkType: 'local', localCheck: () => checkLocalModule('../scrapers/tools/fancy') },
-    Upload: { checkType: 'local', localCheck: async () => { await fs.promises.access(path.resolve(__dirname, '../public/uploads'), fs.constants.R_OK | fs.constants.W_OK); return 'Upload directory is readable and writable'; } }
+    Upload: { checkType: 'local', localCheck: async () => {
+        const storage = await require('../scrapers/tools/upload').checkUploadStorage();
+        if (!storage.ready) throw new Error(storage.error || 'Upload storage is not writable');
+        return `Upload storage is writable (${storage.storage})`;
+    } }
 };
 const serviceNames = [
     'YouTube MP3', 'YouTube MP4', 'TikTok', 'Instagram', 'Facebook', 'Twitter',
