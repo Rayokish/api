@@ -1341,13 +1341,14 @@
                     // ✅ Removed Deadpool from the list
                     const ephotoEndpoints = ['3D Comic', 'Dragon Ball', 'Silver 3D', 'Colorful Neon'];
                     let checkedCount = 0;
-                    const overall = String(data.api.status || 'UNKNOWN').toUpperCase();
+                    const ephotoStates = [];
 
                     ephotoEndpoints.forEach(name => {
                         const endpoint = Object.entries(data.api.endpoints).find(([key]) => key.includes(name));
                         if (endpoint) {
                             checkedCount++;
                             const status = String(endpoint[1].status || 'UNKNOWN').toUpperCase();
+                            ephotoStates.push(status);
                             let btnId = '';
                             if (name.includes('3D Comic')) btnId = 'status-comic-3d';
                             else if (name.includes('Dragon Ball')) btnId = 'status-dragon-ball';
@@ -1367,11 +1368,23 @@
                                     btn.innerHTML = '<i class="fas fa-question-circle"></i> Unknown';
                                 }
                             }
+                        } else {
+                            ephotoStates.push('UNKNOWN');
                         }
                     });
 
+                    const ephotoOnline = ephotoStates.filter(status => status === 'ONLINE' || status === 'ACTIVE').length;
+                    const ephotoOffline = ephotoStates.filter(status => status === 'OFFLINE').length;
+                    const overall = ephotoOnline === ephotoStates.length
+                        ? 'ONLINE'
+                        : ephotoOnline > 0
+                            ? 'PARTIAL'
+                            : ephotoOffline === ephotoStates.length
+                                ? 'OFFLINE'
+                                : 'UNKNOWN';
+
                     if (overall === 'ONLINE' || overall === 'ACTIVE') {
-                        badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
+                        badge.innerHTML = '<i class="fas fa-check-circle"></i> Ephoto360 Active';
                         badge.className = 'api-status-badge online';
                     } else if (overall === 'PARTIAL' || overall === 'DEGRADED') {
                         badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';
