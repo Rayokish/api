@@ -1358,7 +1358,7 @@
                             if (btn) {
                                 if (status === 'ONLINE' || status === 'ACTIVE') {
                                     btn.className = 'btn btn-success';
-                                    btn.innerHTML = '<i class="fas fa-check-circle"></i> Online';
+                                    btn.innerHTML = '<i class="fas fa-check-circle"></i> Active';
                                 } else if (status === 'OFFLINE') {
                                     btn.className = 'btn btn-danger';
                                     btn.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
@@ -1371,7 +1371,7 @@
                     });
 
                     if (overall === 'ONLINE' || overall === 'ACTIVE') {
-                        badge.innerHTML = '<i class="fas fa-check-circle"></i> API Online';
+                        badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
                         badge.className = 'api-status-badge online';
                     } else if (overall === 'PARTIAL' || overall === 'DEGRADED') {
                         badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';

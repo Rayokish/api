@@ -1021,7 +1021,7 @@
             PARTIAL: 'btn btn-warning'
         };
         const STATUS_ICONS = {
-            ONLINE: '<i class="fas fa-check-circle"></i> Online',
+            ONLINE: '<i class="fas fa-check-circle"></i> Active',
             ACTIVE: '<i class="fas fa-check-circle"></i> Active',
             OFFLINE: '<i class="fas fa-exclamation-circle"></i> Offline',
             UNKNOWN: '<i class="fas fa-question-circle"></i> Unknown',
@@ -1059,7 +1059,7 @@
 
                 // Update top badge based on overall
                 if (overall === 'ONLINE' || overall === 'ACTIVE') {
-                    badge.innerHTML = '<i class="fas fa-check-circle"></i> API Online';
+                    badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
                     badge.className = 'api-status-badge online';
                 } else if (overall === 'DEGRADED') {
                     badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
