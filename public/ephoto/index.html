@@ -1512,6 +1512,7 @@
             } finally {
                 executeTest.innerHTML = '<i class="fas fa-play"></i> Test Endpoint';
                 executeTest.disabled = false;
+                await refreshStatuses();
             }
         });
 
