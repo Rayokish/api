@@ -10,6 +10,7 @@ const runtimeHealth = require('../services/runtimeHealth');
 const CHECK_INTERVAL_MS = Math.max(30000, Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 5 * 60 * 1000);
 const INITIAL_CHECK_DELAY_MS = Math.max(0, Number(process.env.HEALTH_CHECK_INITIAL_DELAY_MS) || 15000);
 const REQUEST_TIMEOUT_MS = Math.max(500, Number(process.env.HEALTH_CHECK_TIMEOUT_MS) || 5000);
+const HEALTH_TARGET_URL = process.env.HEALTH_CHECK_TARGET_URL || 'https://api.kishtech.co.ke';
 const MAX_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.HEALTH_CHECK_BATCH_SIZE) || 4));
 const STALE_AFTER_MS = Math.max(CHECK_INTERVAL_MS * 2, Number(process.env.HEALTH_CHECK_STALE_MS) || 15 * 60 * 1000);
 const STATUS = Object.freeze({ ONLINE: 'ONLINE', OFFLINE: 'OFFLINE', UNKNOWN: 'UNKNOWN' });
@@ -36,6 +37,35 @@ function checkTlsConnectivity(hostname, timeoutMs = REQUEST_TIMEOUT_MS) {
 function checkLocalModule(modulePath) {
     require.resolve(modulePath);
     return `Local module ${modulePath} is available`;
+}
+
+function checkTargetRoot(urlString, timeoutMs = REQUEST_TIMEOUT_MS) {
+    return new Promise((resolve, reject) => {
+        let request;
+        let settled = false;
+        let timer;
+        const finish = (error, result) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (request) request.destroy();
+            if (error) reject(error);
+            else resolve(result);
+        };
+        let url;
+        try {
+            url = new URL(urlString);
+            if (url.protocol !== 'https:' || url.pathname !== '/' || url.search || url.hash || url.username || url.password) {
+                throw new Error('Health target must be an HTTPS origin root without credentials, query, or fragment');
+            }
+        } catch (error) { reject(error); return; }
+        timer = setTimeout(() => finish(new Error(`Health target timed out after ${timeoutMs}ms`)), timeoutMs);
+        timer.unref?.();
+        request = https.get(url, {
+            headers: { Accept: '*/*', Range: 'bytes=0-0', 'Accept-Encoding': 'identity', 'User-Agent': 'KishAPI-HealthMonitor/1.0' }
+        }, response => finish(null, { statusCode: response.statusCode, headers: response.headers }));
+        request.on('error', error => finish(error));
+    });
 }
 
 function httpsGetJson(url, timeoutMs) {
@@ -74,6 +104,7 @@ class StatusMonitor {
         this.runtimes = {};
         this.app = null;
         this.connectivityChecks = new Map();
+        this.targetChecks = new Map();
     }
 
     setApp(app) { this.app = app; }
@@ -165,6 +196,18 @@ class StatusMonitor {
             } else if (endpoint.checkType === 'local' && typeof endpoint.localCheck === 'function') {
                 endpoint.detail = await endpoint.localCheck();
                 endpoint.status = STATUS.ONLINE;
+            } else if (endpoint.checkType === 'target-root') {
+                let probe = this.targetChecks.get(HEALTH_TARGET_URL);
+                if (!probe) {
+                    probe = checkTargetRoot(HEALTH_TARGET_URL);
+                    this.targetChecks.set(HEALTH_TARGET_URL, probe);
+                }
+                const result = await probe;
+                if (result.statusCode < 200 || result.statusCode >= 400) {
+                    throw new Error(`Configured health target returned HTTP ${result.statusCode}`);
+                }
+                endpoint.detail = `Configured HTTPS origin responded with HTTP ${result.statusCode}; response body was not read`;
+                endpoint.status = STATUS.ONLINE;
             } else {
                 const missingRuntime = endpoint.requiredRuntimes.find(runtime => this.runtimes[runtime]?.status === STATUS.OFFLINE);
                 if (missingRuntime) {
@@ -230,6 +273,7 @@ class StatusMonitor {
         const startedAt = Date.now();
         try {
             this.connectivityChecks = new Map();
+            this.targetChecks = new Map();
             const runtimeNames = [...new Set([...this.endpoints.values()].flatMap(endpoint => endpoint.requiredRuntimes))];
             this.runtimes = await runtimeHealth.checkRuntimes(runtimeNames);
             await this.runLimited([...this.endpoints.keys()], MAX_CONCURRENCY, name => this.checkEndpoint(name, this.endpoints.get(name)));
@@ -365,6 +409,8 @@ const automaticChecks = {
     OCR: { checkType: 'connectivity', providerHost: 'api.ocr.space', requiredConfig: ['OCR_SPACE_API_KEY'] },
     'Create Pdf': { checkType: 'connectivity', providerHost: 'mintpdf.dev' },
     'Dns Checker': { checkType: 'dns' },
+    'Http Headers': { checkType: 'target-root' },
+    'Server Check': { checkType: 'target-root' },
     Carbon: { checkType: 'connectivity', providerHost: 'ray.tinte.dev' },
     Fancy: { checkType: 'local', localCheck: () => checkLocalModule('../scrapers/tools/fancy') },
     Upload: { checkType: 'local', localCheck: async () => { await fs.promises.access(path.resolve(__dirname, '../public/uploads'), fs.constants.R_OK | fs.constants.W_OK); return 'Upload directory is readable and writable'; } }
