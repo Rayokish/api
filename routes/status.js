@@ -27,12 +27,12 @@ async function readiness() {
 }
 
 router.get('/health/live', (req, res) => {
-  res.status(200).json({ status: 'ACTIVE', uptime: process.uptime() });
+  res.status(200).json({ status: 'ONLINE', uptime: process.uptime() });
 });
 
 router.get('/health/ready', async (req, res) => {
   const result = await readiness();
-  res.status(result.ready ? 200 : 503).json({ status: result.ready ? 'ACTIVE' : 'OFFLINE', ready: result.ready, error: result.error });
+  res.status(result.ready ? 200 : 503).json({ status: result.ready ? 'ONLINE' : 'OFFLINE', ready: result.ready, error: result.error });
 });
 
 router.get('/runtime', async (req, res) => {
@@ -87,7 +87,7 @@ router.get('/endpoint-status', (req, res) => {
 
 router.get('/health', async (req, res) => {
   const result = await readiness();
-  if (result.ready) return res.status(200).json({ status: 'ACTIVE', ready: true });
+  if (result.ready) return res.status(200).json({ status: 'ONLINE', ready: true });
   return res.status(503).json({ status: 'OFFLINE', ready: false, error: result.error });
 });
 
