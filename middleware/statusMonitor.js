@@ -1,14 +1,42 @@
 'use strict';
 
 const https = require('https');
+const tls = require('tls');
+const dns = require('dns').promises;
+const fs = require('fs');
+const path = require('path');
 const runtimeHealth = require('../services/runtimeHealth');
 
-const CHECK_INTERVAL_MS = Math.max(30000, Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 30 * 60 * 1000);
+const CHECK_INTERVAL_MS = Math.max(30000, Number(process.env.HEALTH_CHECK_INTERVAL_MS) || 5 * 60 * 1000);
 const INITIAL_CHECK_DELAY_MS = Math.max(0, Number(process.env.HEALTH_CHECK_INITIAL_DELAY_MS) || 15000);
 const REQUEST_TIMEOUT_MS = Math.max(500, Number(process.env.HEALTH_CHECK_TIMEOUT_MS) || 5000);
 const MAX_CONCURRENCY = Math.max(1, Math.min(8, Number(process.env.HEALTH_CHECK_BATCH_SIZE) || 4));
-const STALE_AFTER_MS = Math.max(CHECK_INTERVAL_MS * 2, Number(process.env.HEALTH_CHECK_STALE_MS) || 60 * 60 * 1000);
+const STALE_AFTER_MS = Math.max(CHECK_INTERVAL_MS * 2, Number(process.env.HEALTH_CHECK_STALE_MS) || 15 * 60 * 1000);
 const STATUS = Object.freeze({ ONLINE: 'ONLINE', OFFLINE: 'OFFLINE', UNKNOWN: 'UNKNOWN' });
+
+function checkTlsConnectivity(hostname, timeoutMs = REQUEST_TIMEOUT_MS) {
+    return new Promise((resolve, reject) => {
+        let settled = false;
+        const finish = (error) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            socket.destroy();
+            if (error) reject(error);
+            else resolve();
+        };
+        const timer = setTimeout(() => finish(new Error(`TLS connection to ${hostname} timed out after ${timeoutMs}ms`)), timeoutMs);
+        timer.unref?.();
+        const socket = tls.connect({ host: hostname, port: 443, servername: hostname, rejectUnauthorized: true });
+        socket.once('secureConnect', () => finish());
+        socket.once('error', error => finish(new Error(`${hostname}: ${error.message}`)));
+    });
+}
+
+function checkLocalModule(modulePath) {
+    require.resolve(modulePath);
+    return `Local module ${modulePath} is available`;
+}
 
 function httpsGetJson(url, timeoutMs) {
     return new Promise((resolve, reject) => {
@@ -45,6 +73,7 @@ class StatusMonitor {
         this.initialTimeout = null;
         this.runtimes = {};
         this.app = null;
+        this.connectivityChecks = new Map();
     }
 
     setApp(app) { this.app = app; }
@@ -53,7 +82,10 @@ class StatusMonitor {
         this.endpoints.set(name, {
             path: routePath,
             requiredRuntimes: options.requiredRuntimes || [],
+            requiredConfig: options.requiredConfig || [],
             checkType: options.checkType || 'unsupported',
+            providerHost: options.providerHost || null,
+            localCheck: options.localCheck || null,
             status: STATUS.UNKNOWN,
             lastCheck: null,
             responseTime: null,
@@ -66,6 +98,7 @@ class StatusMonitor {
         this.endpoints.set(name, {
             path: null,
             requiredRuntimes: [],
+            requiredConfig: [],
             checkType: 'provider',
             check,
             status: STATUS.UNKNOWN,
@@ -92,6 +125,7 @@ class StatusMonitor {
 
     async checkEndpoint(name, endpoint) {
         const startedAt = Date.now();
+        const missingConfig = (endpoint.requiredConfig || []).find(key => !String(process.env[key] || '').trim());
         const missingRuntime = endpoint.requiredRuntimes.find(runtime => this.runtimes[runtime]?.status === STATUS.OFFLINE);
         if (missingRuntime) {
             endpoint.status = STATUS.OFFLINE;
@@ -109,6 +143,27 @@ class StatusMonitor {
         try {
             if (endpoint.checkType === 'provider') {
                 endpoint.detail = await this.checkProvider(endpoint);
+                endpoint.status = STATUS.ONLINE;
+            } else if (endpoint.checkType === 'connectivity') {
+                let probe = this.connectivityChecks.get(endpoint.providerHost);
+                if (!probe) {
+                    probe = checkTlsConnectivity(endpoint.providerHost);
+                    this.connectivityChecks.set(endpoint.providerHost, probe);
+                }
+                await probe;
+                endpoint.detail = `TLS connectivity to ${endpoint.providerHost} verified; no API operation was executed`;
+                if (missingConfig) {
+                    endpoint.status = STATUS.UNKNOWN;
+                    endpoint.error = `Provider is reachable, but service cannot be verified without configuration: ${missingConfig}`;
+                } else {
+                    endpoint.status = STATUS.ONLINE;
+                }
+            } else if (endpoint.checkType === 'dns') {
+                await dns.lookup('example.com');
+                endpoint.detail = 'System DNS lookup succeeded';
+                endpoint.status = STATUS.ONLINE;
+            } else if (endpoint.checkType === 'local' && typeof endpoint.localCheck === 'function') {
+                endpoint.detail = await endpoint.localCheck();
                 endpoint.status = STATUS.ONLINE;
             } else {
                 const missingRuntime = endpoint.requiredRuntimes.find(runtime => this.runtimes[runtime]?.status === STATUS.OFFLINE);
@@ -153,7 +208,17 @@ class StatusMonitor {
         const workers = Array.from({ length: Math.min(limit, names.length) }, async () => {
             while (cursor < names.length) {
                 const index = cursor++;
-                await worker(names[index]);
+                const name = names[index];
+                try {
+                    await worker(name);
+                } catch (error) {
+                    const endpoint = this.endpoints.get(name);
+                    if (!endpoint) continue;
+                    endpoint.status = STATUS.OFFLINE;
+                    endpoint.lastCheck = new Date();
+                    endpoint.responseTime = null;
+                    endpoint.error = error.message || 'Health check failed';
+                }
             }
         });
         await Promise.all(workers);
@@ -164,6 +229,7 @@ class StatusMonitor {
         this.isChecking = true;
         const startedAt = Date.now();
         try {
+            this.connectivityChecks = new Map();
             const runtimeNames = [...new Set([...this.endpoints.values()].flatMap(endpoint => endpoint.requiredRuntimes))];
             this.runtimes = await runtimeHealth.checkRuntimes(runtimeNames);
             await this.runLimited([...this.endpoints.keys()], MAX_CONCURRENCY, name => this.checkEndpoint(name, this.endpoints.get(name)));
@@ -276,6 +342,33 @@ const runtimeDependencies = {
     Instagram: ['yt-dlp', 'python'],
     Facebook: ['yt-dlp', 'python']
 };
+const automaticChecks = {
+    'YouTube MP3': { checkType: 'connectivity', providerHost: 'www.youtube.com' },
+    'YouTube MP4': { checkType: 'connectivity', providerHost: 'www.youtube.com' },
+    TikTok: { checkType: 'connectivity', providerHost: 'www.tiktok.com' },
+    Instagram: { checkType: 'connectivity', providerHost: 'www.instagram.com' },
+    Facebook: { checkType: 'connectivity', providerHost: 'www.facebook.com' },
+    Twitter: { checkType: 'connectivity', providerHost: 'twitsave.com' },
+    '3D Comic': { checkType: 'connectivity', providerHost: 'en.ephoto360.com' },
+    'Dragon Ball': { checkType: 'connectivity', providerHost: 'en.ephoto360.com' },
+    'Silver 3D': { checkType: 'connectivity', providerHost: 'en.ephoto360.com' },
+    'Colorful Neon': { checkType: 'connectivity', providerHost: 'en.ephoto360.com' },
+    'Kish GPT': { checkType: 'provider' },
+    'Kish GPT-2': { checkType: 'connectivity', providerHost: 'gen.pollinations.ai', requiredConfig: ['POLLINATIONS_API_KEY'] },
+    'Kish GPT-4': { checkType: 'connectivity', providerHost: 'gen.pollinations.ai', requiredConfig: ['POLLINATIONS_API_KEY'] },
+    'Kish Vision': { checkType: 'connectivity', providerHost: 'gen.pollinations.ai', requiredConfig: ['POLLINATIONS_API_KEY'] },
+    'Kish DarkGo': { checkType: 'connectivity', providerHost: 'gen.pollinations.ai', requiredConfig: ['POLLINATIONS_API_KEY'] },
+    'Create QR': { checkType: 'local', localCheck: () => { require.resolve('../scrapers/tools/createqr'); require.resolve('qrcode'); return 'QR code module is available'; } },
+    'Remove Bg': { checkType: 'connectivity', providerHost: 'clearbackdrop.com', requiredConfig: ['CLEARBACKDROP_API_KEY'] },
+    'Image Upscaler': { checkType: 'connectivity', providerHost: 'api.kavel.ai' },
+    'Photo Editor': { checkType: 'connectivity', providerHost: 'api.cloudflare.com', requiredConfig: ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID'] },
+    OCR: { checkType: 'connectivity', providerHost: 'api.ocr.space', requiredConfig: ['OCR_SPACE_API_KEY'] },
+    'Create Pdf': { checkType: 'connectivity', providerHost: 'mintpdf.dev' },
+    'Dns Checker': { checkType: 'dns' },
+    Carbon: { checkType: 'connectivity', providerHost: 'ray.tinte.dev' },
+    Fancy: { checkType: 'local', localCheck: () => checkLocalModule('../scrapers/tools/fancy') },
+    Upload: { checkType: 'local', localCheck: async () => { await fs.promises.access(path.resolve(__dirname, '../public/uploads'), fs.constants.R_OK | fs.constants.W_OK); return 'Upload directory is readable and writable'; } }
+};
 const serviceNames = [
     'YouTube MP3', 'YouTube MP4', 'TikTok', 'Instagram', 'Facebook', 'Twitter',
     '3D Comic', 'Dragon Ball', 'Silver 3D', 'Colorful Neon',
@@ -294,15 +387,18 @@ const routePaths = {
     'Kish GPT': '/api/ai/gpt', 'Kish GPT-2': '/api/ai/gpt2',
     'Kish GPT-4': '/api/ai/gpt4', 'Kish Vision': '/api/ai/vision',
     'Kish DarkGo': '/api/ai/darkgo', 'Create QR': '/api/tools/createqr',
-    'Remove Bg': '/api/tools/removebg/health',
-    'Image Upscaler': '/api/tools/imageupscaler/health',
-    'Photo Editor': '/api/tools/photoeditor/health', OCR: '/api/tools/ocr',
+    'Remove Bg': '/api/tools/removebg',
+    'Image Upscaler': '/api/tools/imageupscaler',
+    'Photo Editor': '/api/tools/photoeditor', OCR: '/api/tools/ocr',
     'Create Pdf': '/api/tools/topdf', 'Dns Checker': '/api/tools/dns-check',
     'Http Headers': '/api/tools/http-headers', 'Server Check': '/api/tools/server-check',
-    Carbon: '/api/tools/carbon', Fancy: '/api/tools/fancy', Upload: '/api/tools/upload/health'
+    Carbon: '/api/tools/carbon', Fancy: '/api/tools/fancy', Upload: '/api/tools/upload'
 };
 for (const name of serviceNames) {
-    statusMonitor.registerEndpoint(name, routePaths[name], { requiredRuntimes: runtimeDependencies[name] || [] });
+    statusMonitor.registerEndpoint(name, routePaths[name], {
+        requiredRuntimes: runtimeDependencies[name] || [],
+        ...(automaticChecks[name] || {})
+    });
 }
 statusMonitor.registerProvider('Gemini Provider', () => statusMonitor.checkProvider());
 
