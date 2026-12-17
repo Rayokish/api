@@ -1340,9 +1340,8 @@
                 if (data.api && data.api.endpoints) {
                     // ✅ Removed Deadpool from the list
                     const ephotoEndpoints = ['3D Comic', 'Dragon Ball', 'Silver 3D', 'Colorful Neon'];
-                    let allOnline = true;
-                    let anyOnline = false;
                     let checkedCount = 0;
+                    const overall = String(data.api.status || 'UNKNOWN').toUpperCase();
 
                     ephotoEndpoints.forEach(name => {
                         const endpoint = Object.entries(data.api.endpoints).find(([key]) => key.includes(name));
@@ -1357,32 +1356,32 @@
 
                             const btn = document.getElementById(btnId);
                             if (btn) {
-                                if (status === 'ACTIVE') {
+                                if (status === 'ONLINE' || status === 'ACTIVE') {
                                     btn.className = 'btn btn-success';
-                                    btn.innerHTML = '<i class="fas fa-check-circle"></i> Active';
-                                    anyOnline = true;
-                                } else if (status === 'DEGRADED') {
-                                    btn.className = 'btn btn-warning';
-                                    btn.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
-                                    allOnline = false;
-                                } else {
+                                    btn.innerHTML = '<i class="fas fa-check-circle"></i> Online';
+                                } else if (status === 'OFFLINE') {
                                     btn.className = 'btn btn-danger';
                                     btn.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
-                                    allOnline = false;
+                                } else {
+                                    btn.className = 'btn btn-warning';
+                                    btn.innerHTML = '<i class="fas fa-question-circle"></i> Unknown';
                                 }
                             }
                         }
                     });
 
-                    if (checkedCount > 0 && allOnline) {
-                        badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
+                    if (overall === 'ONLINE' || overall === 'ACTIVE') {
+                        badge.innerHTML = '<i class="fas fa-check-circle"></i> API Online';
                         badge.className = 'api-status-badge online';
-                    } else if (anyOnline) {
+                    } else if (overall === 'PARTIAL' || overall === 'DEGRADED') {
                         badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Partial';
                         badge.className = 'api-status-badge degraded';
+                    } else if (overall === 'OFFLINE') {
+                        badge.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
+                        badge.className = 'api-status-badge offline';
                     } else {
-                        badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
-                        badge.className = 'api-status-badge degraded';
+                        badge.innerHTML = '<i class="fas fa-question-circle"></i> Status unknown';
+                        badge.className = 'api-status-badge';
                     }
                 }
             } catch (error) {

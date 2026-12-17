@@ -454,8 +454,8 @@
         // ============================================================
         // LIVE STATUS LOGIC & TOP BADGE
         // ============================================================
-        const STATUS_CLASSES = { ACTIVE: 'btn btn-success', OFFLINE: 'btn btn-inactive' };
-        const STATUS_ICONS = { ACTIVE: '<i class="fas fa-check-circle"></i> Active', OFFLINE: '<i class="fas fa-times-circle"></i> Offline' };
+        const STATUS_CLASSES = { ONLINE: 'btn btn-success', ACTIVE: 'btn btn-success', OFFLINE: 'btn btn-inactive', UNKNOWN: 'btn btn-warning', PARTIAL: 'btn btn-warning' };
+        const STATUS_ICONS = { ONLINE: '<i class="fas fa-check-circle"></i> Online', ACTIVE: '<i class="fas fa-check-circle"></i> Active', OFFLINE: '<i class="fas fa-times-circle"></i> Offline', UNKNOWN: '<i class="fas fa-question-circle"></i> Unknown', PARTIAL: '<i class="fas fa-exclamation-triangle"></i> Partial' };
 
         async function refreshStatuses() {
             const badge = document.getElementById('apiStatusBadge');
@@ -476,8 +476,8 @@
                 });
 
                 // Update Top Badge
-                if (overall === 'ACTIVE') {
-                    badge.innerHTML = '<i class="fas fa-check-circle"></i> API Active';
+                if (overall === 'ONLINE' || overall === 'ACTIVE') {
+                    badge.innerHTML = '<i class="fas fa-check-circle"></i> API Online';
                     badge.className = 'api-status-badge online';
                 } else if (overall === 'DEGRADED') {
                     badge.innerHTML = '<i class="fas fa-exclamation-triangle"></i> Degraded';
@@ -488,6 +488,9 @@
                 } else if (overall === 'OFFLINE') {
                     badge.innerHTML = '<i class="fas fa-times-circle"></i> Offline';
                     badge.className = 'api-status-badge offline';
+                } else if (overall === 'UNKNOWN') {
+                    badge.innerHTML = '<i class="fas fa-question-circle"></i> Status unknown';
+                    badge.className = 'api-status-badge';
                 } else {
                     badge.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Checking...';
                     badge.className = 'api-status-badge';
